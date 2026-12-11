@@ -10,14 +10,10 @@ config_version=5
 
 [application]
 
-config/name="jogo_cg"
+config/name="Unveil"
 run/main_scene="uid://dxv1mt5oob7af"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
-
-[autoload]
-
-Global="*uid://78miicqw6fuk"
 
 [display]
 
@@ -26,18 +22,12 @@ window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
 
-[editor]
-
-version_control/plugin_name="GitPlugin"
-version_control/autoload_on_startup=true
-
 [global_group]
 
 player=""
 hearts=""
 lifebar=""
 Enemies=""
-Player=""
 
 [input]
 

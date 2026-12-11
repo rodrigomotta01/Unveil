@@ -1,41 +1,51 @@
-# Trabalho de Computação Gráfica (2026.1)
+# Unveil
 
-Trabalho dos alunos **Pedro Duarte**, **Giovane Bahia**, **Gabriel de Andrade** e **Rodrigo Motta** para a disciplina de **Computação Gráfica 2026.1**.
+Jogo 2D de ação e plataforma feito na **Godot Engine 4.7** (GDScript, renderer `Mobile`, pixel art + iluminação 2D), evoluído a partir do projeto base `PedroDuarte123/trabalho-cg`.
 
-## Fluxo básico no Git
+## Mecânica Principal
+Explore fases sombrias usando sua **lanterna direcional** para revelar, paralisar e quebrar a **armadura de luz (`LightArmor`)** dos inimigos e chefes — deixando-os vulneráveis aos seus ataques.
 
-1. `git checkout main` — muda para a branch `main`.
-2. `git pull origin main` — puxa as mudanças da branch remota `main` para a `main` local.
-3. `git checkout -b feat/nome_da_minha_branch` — cria uma nova branch (ex.: `feat/minha-feature`).
-4. `git add CAMINHO_ARQUIVO` — prepara o(s) arquivo(s) modificados para o commit.
-5. `git commit -m "MENSAGEM_COMMIT"` — registra as mudanças adicionadas no `git add`.
-6. `git push origin feat/nome_da_minha_branch` — envia os commits da branch local para a branch remota.
-7. Se estiver tudo certo, abra um **Pull Request** da sua branch para a `main` para mesclar as alterações.
+## Controles Atuais
+- **A / D**: Mover para esquerda / direita
+- **Espaço**: Pular (`S + Espaço` para descer de plataformas one-way)
+- **Botão Direito do Mouse**: Ligar / desligar lanterna (mira segue o cursor)
+- **Botão Esquerdo do Mouse**: Ataque corpo a corpo
+- **E**: Interagir (checkpoints e portais)
 
-### Exemplo (sequência típica)
+## Estrutura do Projeto
 
-```bash
-git checkout main
-git pull origin main
-
-git checkout -b feat/nome_da_minha_branch
-git add CAMINHO_ARQUIVO
-git commit -m "feat: minha alteração"
-git push origin feat/nome_da_minha_branch
+```text
+Unveil/
+├── project.godot
+├── assets/
+│   ├── audio/              # Sons ambiente (.ogg) — sem músicas com direitos autorais
+│   ├── backgrounds/        # Fundos em camadas / parallax das fases 1, 2 e 3
+│   └── sprites/
+│       ├── character/      # Sprites e normal maps do jogador
+│       ├── enemies/        # Sprites (e fontes .aseprite do Boss)
+│       ├── environment/    # Tilesets, props, plataformas, portais e moedas
+│       └── ui/             # HUD, barras de vida, teclas e tela de morte
+├── shaders/                # Shaders 2D (blink, fog, foreground) e materiais (.tres)
+├── scenes/
+│   ├── levels/             # Fase1.tscn, Fase2.tscn, Fase3.tscn
+│   ├── entities/           # player, skeleton, boss, boss_soul, bat
+│   ├── mechanics/          # flashlight_dummy, checkpoints, portal, espinhos_area, camera_intro_pan
+│   ├── platforms/          # falling_platform*, moving_platform*, plataforma
+│   ├── collectibles/       # coin
+│   └── ui/                 # lifebar, deathscreen
+└── scripts/
+    ├── core/               # LevelBase, camera_intro_pan, gpu_particles_2d
+    ├── levels/             # fase1, fase_2, fase_3 (herdam de LevelBase)
+    ├── player/             # player, flashlight_dummy
+    ├── enemies/            # boss, boss_soul, skeleton, arena_boss, light_armor
+    ├── world/              # portal, checkpoint, coin, espinhos_area, plataformas, totem_pergunta
+    └── ui/                 # deathscreen
 ```
 
-## Boas práticas
+## Requisitos
+- **Godot 4.7+** (Desktop ou Android Editor)
 
-1. Nomear a branch com o prefixo:
-	- `feat/` para novas funcionalidades;
-	- `fix/` para correções;
-	- `chore/` para tarefas que não afetam o funcionamento do código (documentação, etc.).
-2. Utilizar mensagens claras nos commits, com prefixos:
-	- `feat:` para novas funcionalidades;
-	- `fix:` para correções;
-	- `chore:` para alterações que não afetam o funcionamento do código (documentação, etc.).
-
-## Comandos úteis
-
-- `git status` — exibe a branch atual e quais arquivos foram modificados.
-- `git branch` — exibe todas as branches do repositório.
+## Fluxo Git Recomendado
+1. Crie uma branch a partir da `main`: `git checkout -b feat/nome-da-feature`
+2. Use commits semânticos (`feat:`, `fix:`, `refactor:`, `chore:`).
+3. Abra Pull Request ou faça merge na `main` após validar no Godot.
