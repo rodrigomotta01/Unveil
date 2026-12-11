@@ -22,8 +22,10 @@ func _process(_delta: float) -> void:
 		return	
 	if Input.is_action_just_pressed("Interact"):
 		_interacting = true
+		AudioManager.play_sfx("checkpoint")
 		var player = get_tree().get_first_node_in_group("player")
-		player.is_praying = true
+		if is_instance_valid(player):
+			player.is_praying = true
 		
 		$AnimatedSprite2D.modulate.a = 0.0
 		$AnimatedSprite2D/PointLight2D.energy = 0.0

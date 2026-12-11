@@ -34,7 +34,19 @@ var _blocked_player_prev: Dictionary = {}
 
 func _ready() -> void:
 	if auto_start and enabled:
+		var section := _resolve_level_section()
+		if section != "" and (GameState.has_intro_played(section) or GameState.load_checkpoint(section) != null):
+			return
+		if section != "":
+			GameState.mark_intro_played(section)
 		call_deferred("play")
+
+
+func _resolve_level_section() -> String:
+	var parent_node := get_parent()
+	if parent_node and "save_section" in parent_node:
+		return String(parent_node.save_section)
+	return ""
 
 func play() -> void:
 	if _playing or not enabled:

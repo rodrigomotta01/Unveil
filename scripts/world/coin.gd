@@ -15,6 +15,8 @@ func _on_body_entered(body: Node2D) -> void:
 	_collected = true
 	set_deferred("monitoring", false)
 	body.moedas += 1
+	GameState.add_coins(1)
+	AudioManager.play_sfx("coin")
 	animated_sprite_2d.play("collect")
 	await get_tree().create_timer(0.2).timeout
 	queue_free()

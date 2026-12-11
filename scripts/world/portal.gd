@@ -17,6 +17,7 @@ func _process(_delta: float) -> void:
 
 func _start_transition() -> void:
 	_is_transitioning = true
+	AudioManager.play_sfx("portal")
 
 	var player := get_tree().get_first_node_in_group("player")
 	$PortalAnimation.play("default")
@@ -36,7 +37,7 @@ func _start_transition() -> void:
 	await tween.finished
 
 	if next_scene_path != "":
-		get_tree().change_scene_to_file(next_scene_path)
+		GameState.load_level(next_scene_path)
 
 
 func _on_area_2d_body_entered(body: Node2D) -> void:
