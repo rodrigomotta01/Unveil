@@ -3,6 +3,7 @@ class_name LightArmor
 
 signal armor_broken
 signal lit_changed(is_lit: bool)
+signal armor_changed(current: float, max_val: float)
 
 @export_range(0.1, 999.0, 0.1) var max_armor: float = 3.0
 @export_range(0.0, 999.0, 0.1) var drain_per_second: float = 1.0
@@ -13,6 +14,10 @@ signal lit_changed(is_lit: bool)
 @export var add_break_light: bool = true
 @export_range(0.0, 20.0, 0.1) var break_light_energy: float = 6.0
 @export_range(0.01, 3.0, 0.01) var break_light_duration: float = 0.22
+
+@export var show_visual_bar: bool = true
+@export var bar_offset: Vector2 = Vector2(0, -34)
+@export var bar_width: float = 34.0
 
 @export var player_group: StringName = &"player"
 @export var flashlight_node_name: StringName = &"FlashlightDummy"
@@ -29,8 +34,26 @@ var is_broken: bool = false
 var _is_lit: bool = false
 var _flashlight: Node = null
 var _target: CanvasItem = null
-var _original_modulate: Color
+var _original_modulate: Color = Color.WHITE
 var _debug_accum: float = 0.0
+var _visual_bar: _LightArmorBar = null
+
+
+class _LightArmorBar extends Node2D:
+	var ratio: float = 1.0
+	var width: float = 34.0
+	var height: float = 4.0
+	var is_draining: bool = false
+
+	func _draw() -> void:
+		var half_w := width * 0.5
+		var bg_rect := Rect2(-half_w - 1.0, -height * 0.5 - 1.0, width + 2.0, height + 2.0)
+		draw_rect(bg_rect, Color(0.06, 0.06, 0.12, 0.85), true)
+		var fill_w := width * clampf(ratio, 0.0, 1.0)
+		if fill_w > 0.0:
+			var fill_color := Color(0.55, 0.92, 1.0, 0.95) if is_draining else Color(0.85, 0.82, 0.45, 0.9)
+			draw_rect(Rect2(-half_w, -height * 0.5, fill_w, height), fill_color, true)
+		draw_rect(bg_rect, Color(0.8, 0.95, 1.0, 0.65), false, 1.0)
 
 
 func _ready() -> void:
@@ -40,8 +63,23 @@ func _ready() -> void:
 		_target.add_to_group("light_target")
 		_original_modulate = _target.modulate
 		shield_broken_effect = _target.get_node_or_null("ShieldBrokenEffect") as AnimatedSprite2D
+		if show_visual_bar:
+			_setup_visual_bar()
 	_connect_to_flashlight()
 	set_process(true)
+	armor_changed.emit(armor, max_armor)
+
+
+func _setup_visual_bar() -> void:
+	if _target == null:
+		return
+	_visual_bar = _LightArmorBar.new()
+	_visual_bar.name = "LightArmorBar"
+	_visual_bar.width = bar_width
+	_visual_bar.position = bar_offset
+	_visual_bar.z_index = 20
+	_visual_bar.visible = false
+	_target.add_child(_visual_bar)
 
 
 func _process(delta: float) -> void:
@@ -54,18 +92,26 @@ func _process(delta: float) -> void:
 		return
 
 	armor = maxf(0.0, armor - (drain_per_second * delta))
+	armor_changed.emit(armor, max_armor)
+	_update_visual_feedback()
 
 	if debug_log:
 		_debug_accum += delta
 		if _debug_accum >= debug_log_interval:
 			_debug_accum = 0.0
-			var target_name := "<no target>"
-			if _target != null:
-				target_name = _target.name
+			var target_name := _target.name if _target != null else "<no target>"
 			print("[LightArmor] target=", target_name, " armor=", snappedf(armor, 0.01), "/", max_armor)
 
 	if armor <= 0.0:
 		_break_armor()
+
+
+func reset_armor() -> void:
+	is_broken = false
+	armor = max_armor
+	_set_lit(false)
+	armor_changed.emit(armor, max_armor)
+	_update_visual_feedback()
 
 
 func is_intact() -> bool:
@@ -77,8 +123,6 @@ func is_lit() -> bool:
 
 
 func _resolve_target() -> CanvasItem:
-	# LightArmor normalmente é adicionado como filho do inimigo.
-	# Então o alvo é o pai (CanvasItem) para efeitos simples de modulate.
 	var parent := get_parent()
 	if parent is CanvasItem:
 		return parent as CanvasItem
@@ -113,19 +157,13 @@ func _connect_to_flashlight() -> void:
 
 
 func _on_light_entered(body: Node2D) -> void:
-	var target := _target
-	if target == null:
-		return
-	if body != target:
+	if _target == null or body != _target:
 		return
 	_set_lit(true)
 
 
 func _on_light_exited(body: Node2D) -> void:
-	var target := _target
-	if target == null:
-		return
-	if body != target:
+	if _target == null or body != _target:
 		return
 	_set_lit(false)
 
@@ -139,12 +177,28 @@ func _set_lit(value: bool) -> void:
 	if _is_lit == value:
 		return
 	_is_lit = value
+	_update_visual_feedback()
 	lit_changed.emit(_is_lit)
 	if debug_log:
-		var target_name := "<no target>"
-		if _target != null:
-			target_name = _target.name
+		var target_name := _target.name if _target != null else "<no target>"
 		print("[LightArmor] target=", target_name, " lit=", _is_lit)
+
+
+func _update_visual_feedback() -> void:
+	var ratio := armor / maxf(max_armor, 0.001)
+	if is_instance_valid(_visual_bar):
+		_visual_bar.ratio = ratio
+		_visual_bar.is_draining = _is_lit
+		_visual_bar.visible = is_intact() and (_is_lit or armor < max_armor)
+		_visual_bar.queue_redraw()
+
+	if is_instance_valid(_target):
+		if _is_lit and is_intact():
+			# Brilho crescente conforme o escudo drena sob a lanterna
+			var glow := lerpf(1.25, 1.8, 1.0 - ratio)
+			_target.modulate = Color(glow, glow, minf(glow * 1.15, 2.0), _original_modulate.a)
+		elif not is_broken:
+			_target.modulate = _original_modulate
 
 
 func _break_armor() -> void:
@@ -154,6 +208,13 @@ func _break_armor() -> void:
 	is_broken = true
 	_set_lit(false)
 	armor = 0.0
+	armor_changed.emit(0.0, max_armor)
+	if is_instance_valid(_visual_bar):
+		_visual_bar.visible = false
+	if is_instance_valid(_target):
+		_target.modulate = _original_modulate
+
+	AudioManager.play_sfx("shield_break")
 
 	if is_instance_valid(shield_broken_effect):
 		shield_broken_effect.play("default")
@@ -165,9 +226,7 @@ func _break_armor() -> void:
 
 	armor_broken.emit()
 	if debug_log:
-		var target_name := "<no target>"
-		if _target != null:
-			target_name = _target.name
+		var target_name := _target.name if _target != null else "<no target>"
 		print("[LightArmor] target=", target_name, " ARMOR BROKEN")
 
 
@@ -179,7 +238,7 @@ func _play_break_flash() -> void:
 	t.set_trans(Tween.TRANS_SINE)
 	t.set_ease(Tween.EASE_OUT)
 	_target.modulate = _original_modulate
-	t.tween_property(_target, "modulate", Color(1, 1, 1, 1), break_flash_duration * 0.5)
+	t.tween_property(_target, "modulate", Color(1.8, 2.0, 2.2, 1), break_flash_duration * 0.5)
 	t.tween_property(_target, "modulate", _original_modulate, break_flash_duration * 0.5)
 
 

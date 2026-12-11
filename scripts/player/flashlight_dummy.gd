@@ -3,14 +3,20 @@ class_name FlashlightDummy
 
 signal target_entered(target: Node2D)
 signal target_exited(target: Node2D)
-signal flashlight_toggled(is_on: bool) 
+signal flashlight_toggled(is_on: bool)
+
+const CONE_TEX_SIZE: int = 128
+
+static var _cone_texture_cache: Dictionary = {}
 
 @export var enabled: bool = false:
 	set(value):
+		if enabled == value:
+			return
 		enabled = value
 		_update_enabled()
-		flashlight_toggled.emit(value) 
-		
+		flashlight_toggled.emit(value)
+
 @export_range(50.0, 2500.0, 10.0) var beam_length: float = 250.0:
 	set(value):
 		beam_length = value
@@ -39,11 +45,12 @@ signal flashlight_toggled(is_on: bool)
 		if is_instance_valid(_beam_area):
 			_beam_area.collision_mask = target_collision_mask
 
-@export var occluder_collision_mask: int = 0
+# Camada 1 = paredes/tiles sólidos que bloqueiam o feixe de luz.
+@export var occluder_collision_mask: int = 1
 
 @export var target_group: StringName = &"light_target"
 
-@export var debug_draw: bool = true:
+@export var debug_draw: bool = false:
 	set(value):
 		debug_draw = value
 		queue_redraw()
@@ -53,6 +60,7 @@ signal flashlight_toggled(is_on: bool)
 @onready var _beam_collision: CollisionPolygon2D = $BeamArea/BeamCollision
 
 var _prev_overlapping: Dictionary = {}
+
 
 func _ready() -> void:
 	_beam_area.monitoring = true
@@ -65,9 +73,11 @@ func _ready() -> void:
 	_update_beam_geometry()
 	_update_enabled()
 
+
 func _process(_delta: float) -> void:
 	_aim_to_mouse()
 	_emit_overlap_signals()
+
 
 func _draw() -> void:
 	if not debug_draw:
@@ -83,11 +93,13 @@ func _draw() -> void:
 	draw_line(Vector2.ZERO, right, col, 2.0)
 	draw_arc(Vector2.ZERO, beam_length, -half_angle, half_angle, 32, col, 2.0)
 
+
 func _aim_to_mouse() -> void:
 	var dir := get_global_mouse_position() - global_position
 	if dir.length_squared() <= 0.0001:
 		return
 	global_rotation = dir.angle()
+
 
 func _update_enabled() -> void:
 	if not is_inside_tree():
@@ -95,7 +107,13 @@ func _update_enabled() -> void:
 	_light.visible = enabled
 	_beam_area.monitoring = enabled
 	set_process(enabled)
+	if not enabled and not _prev_overlapping.is_empty():
+		for body in _prev_overlapping.keys():
+			if is_instance_valid(body):
+				target_exited.emit(body)
+		_prev_overlapping.clear()
 	queue_redraw()
+
 
 func _update_beam_geometry() -> void:
 	if not is_inside_tree():
@@ -115,21 +133,27 @@ func _update_beam_geometry() -> void:
 
 	queue_redraw()
 
+
 func _update_light_texture_scale() -> void:
 	if not is_inside_tree():
 		return
 
-	# Nosso texture é 256x256 e o cone vai do centro até a borda direita.
-	# Ou seja, o "raio" útil é 128px.
-	_light.texture_scale = beam_length / 128.0
+	# A textura é CONE_TEX_SIZE x CONE_TEX_SIZE com origem no centro (raio útil = metade).
+	_light.texture_scale = beam_length / (float(CONE_TEX_SIZE) * 0.5)
+
 
 func _update_light_texture() -> void:
 	if not is_inside_tree():
 		return
 
-	_light.texture = _generate_cone_texture(256, 256)
-	# Faz o cone "apontar" pro +X (direita) no espaço local.
+	var cache_key := "%d_%.2f_%.2f" % [int(round(beam_angle_deg)), edge_softness, radial_falloff]
+	var tex: Texture2D = _cone_texture_cache.get(cache_key, null)
+	if tex == null:
+		tex = _generate_cone_texture(CONE_TEX_SIZE, CONE_TEX_SIZE)
+		_cone_texture_cache[cache_key] = tex
+	_light.texture = tex
 	_light.rotation = 0.0
+
 
 func _emit_overlap_signals() -> void:
 	if not enabled:
@@ -138,7 +162,7 @@ func _emit_overlap_signals() -> void:
 	var overlapping := _beam_area.get_overlapping_bodies()
 	var now: Dictionary = {}
 	for body in overlapping:
-		if body is Node2D:
+		if body is Node2D and _has_line_of_sight(body as Node2D):
 			now[body] = true
 
 	for body in now.keys():
@@ -147,12 +171,13 @@ func _emit_overlap_signals() -> void:
 
 	for body in _prev_overlapping.keys():
 		if not now.has(body):
-			target_exited.emit(body)
+			if is_instance_valid(body):
+				target_exited.emit(body)
 
 	_prev_overlapping = now
 
+
 func get_lit_targets() -> Array[Node2D]:
-	# Retorna alvos que estão dentro do cone E (opcionalmente) sem obstrução.
 	var result: Array[Node2D] = []
 	if not enabled:
 		return result
@@ -169,58 +194,66 @@ func get_lit_targets() -> Array[Node2D]:
 
 	return result
 
+
 func _has_line_of_sight(target: Node2D) -> bool:
 	if occluder_collision_mask == 0:
 		return true
 
 	var space := get_world_2d().direct_space_state
 	var params := PhysicsRayQueryParameters2D.create(global_position, target.global_position)
-	params.exclude = [self, _beam_area]
+	var excluded: Array[RID] = []
+	if _beam_area:
+		excluded.append(_beam_area.get_rid())
+	if target is CollisionObject2D:
+		excluded.append((target as CollisionObject2D).get_rid())
+	var parent_node := get_parent()
+	if parent_node is CollisionObject2D:
+		excluded.append((parent_node as CollisionObject2D).get_rid())
+	params.exclude = excluded
 	params.collision_mask = occluder_collision_mask
 
 	var hit := space.intersect_ray(params)
-	# Se bateu em algo antes do alvo, considera obstruído.
 	return hit.is_empty()
+
 
 func _generate_cone_texture(w: int, h: int) -> Texture2D:
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
-	# Light2D centraliza a textura no nó. Então a origem do cone precisa ser o centro.
-	var center: Vector2 = Vector2(w * 0.5, h * 0.5)
-	var max_r: float = float(w) * 0.5
-	var half_angle: float = deg_to_rad(beam_angle_deg) * 0.5
-	var softness: float = maxf(edge_softness, 0.0001)
+	var center := Vector2(w * 0.5, h * 0.5)
+	var max_r := float(w) * 0.5
+	var half_angle := deg_to_rad(beam_angle_deg) * 0.5
+	var softness := maxf(edge_softness, 0.0001)
+	var falloff_exp := lerpf(0.2, 3.0, radial_falloff)
 
 	for y in range(h):
 		for x in range(w):
-			var p := Vector2(float(x), float(y))
-			var v := p - center
-			# Mantém o cone apenas no semiplano da direita.
-			if v.x < 0.0:
+			var vx := float(x) - center.x
+			if vx < 0.0:
 				continue
-			var r: float = v.length()
-			if r <= 0.0001:
+			var vy := float(y) - center.y
+			var r := sqrt(vx * vx + vy * vy)
+			if r <= 0.0001 or r > max_r:
 				continue
-			var a: float = absf(atan2(v.y, v.x))
+			var a := absf(atan2(vy, vx))
 			if a > (half_angle + softness):
 				continue
 
-			var edge_t: float = 1.0
+			var edge_t := 1.0
 			if a > half_angle:
 				edge_t = 1.0 - ((a - half_angle) / softness)
 
-			var radial_t: float = 1.0 - clampf(r / max_r, 0.0, 1.0)
-			radial_t = pow(radial_t, lerpf(0.2, 3.0, radial_falloff))
-
-			var alpha: float = clampf(edge_t * radial_t, 0.0, 1.0)
-			# Cor da máscara: branco no alfa.
+			var radial_t := pow(1.0 - clampf(r / max_r, 0.0, 1.0), falloff_exp)
+			var alpha := clampf(edge_t * radial_t, 0.0, 1.0)
 			img.set_pixel(x, y, Color(1, 1, 1, alpha))
 
-	var tex := ImageTexture.create_from_image(img)
-	return tex
-	
+	return ImageTexture.create_from_image(img)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	# Alterna o estado ao pressionar a ação configurada no Input Map (ex: "flashlight_toggle")
 	if event.is_action_pressed("Flashlight"):
-		enabled = !enabled
+		var parent_node := get_parent()
+		if parent_node and parent_node.get("is_dead") == true:
+			return
+		enabled = not enabled
+		AudioManager.play_sfx("flashlight_toggle", -4.0)
