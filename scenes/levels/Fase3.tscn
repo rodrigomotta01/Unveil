@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" uid="uid://bxptui44tf71s" path="res://scenes/mechanics/espinhos_area.tscn" id="14_13wyk"]
 [ext_resource type="PackedScene" uid="uid://cs1kdxh3ew743" path="res://scenes/platforms/falling_platform_4.tscn" id="15_khbvl"]
 [ext_resource type="PackedScene" uid="uid://cfpvoaio4756c" path="res://scenes/mechanics/checkpoints.tscn" id="16_chkpt"]
+[ext_resource type="PackedScene" uid="uid://x4ghw7fcouye" path="res://scenes/entities/bat.tscn" id="17_bat3"]
 
 [sub_resource type="Environment" id="Environment_13wyk"]
 background_mode = 3
@@ -788,3 +789,11 @@ position = Vector2(2470, 307)
 
 [node name="PreBossCheckpoint" parent="Checkpoints" unique_id=1904412311 instance=ExtResource("16_chkpt")]
 position = Vector2(720, 480)
+
+[node name="Enemies" type="Node2D" parent="." unique_id=1905520000]
+
+[node name="Bat1" parent="Enemies" unique_id=1905520001 instance=ExtResource("17_bat3")]
+position = Vector2(260, 340)
+
+[node name="Bat2" parent="Enemies" unique_id=1905520002 instance=ExtResource("17_bat3")]
+position = Vector2(540, 330)

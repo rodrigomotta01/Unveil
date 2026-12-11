@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://ccc24p2dyqf2h" path="res://scripts/core/gpu_particles_2d.gd" id="12_5x7wd"]
 [ext_resource type="Texture2D" uid="uid://cvmlsumajfq7d" path="res://assets/backgrounds/Background-fase2/foreground.png" id="12_gkoj0"]
 [ext_resource type="PackedScene" uid="uid://dcrjxi7efeqyo" path="res://scenes/entities/skeleton.tscn" id="13_5x7wd"]
+[ext_resource type="PackedScene" uid="uid://x4ghw7fcouye" path="res://scenes/entities/bat.tscn" id="19_bat2"]
 [ext_resource type="PackedScene" uid="uid://bh7c65rddhrm7" path="res://scenes/platforms/moving_platform_2.tscn" id="14_dantq"]
 [ext_resource type="PackedScene" uid="uid://2h46c84pdjq" path="res://scenes/collectibles/coin.tscn" id="14_gkoj0"]
 [ext_resource type="PackedScene" uid="uid://bhjkclrg3fguv" path="res://scenes/platforms/falling_platform_3.tscn" id="15_dantq"]
@@ -1065,3 +1066,12 @@ position = Vector2(4020, 261)
 
 [node name="Skeleton6" parent="Enemies" unique_id=161067650 instance=ExtResource("13_5x7wd")]
 position = Vector2(4714, 336)
+
+[node name="Bat1" parent="Enemies" unique_id=1905510001 instance=ExtResource("19_bat2")]
+position = Vector2(1380, 260)
+
+[node name="Bat2" parent="Enemies" unique_id=1905510002 instance=ExtResource("19_bat2")]
+position = Vector2(3100, 220)
+
+[node name="Bat3" parent="Enemies" unique_id=1905510003 instance=ExtResource("19_bat2")]
+position = Vector2(4380, 210)
