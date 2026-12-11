@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://du36paq1ox40m"]
 
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
 [ext_resource type="Texture2D" uid="uid://badbg56hvdydh" path="res://assets/sprites/ui/lifebar-Sheet.png" id="2_5okmk"]
 [ext_resource type="Texture2D" uid="uid://t4k45g47h0mb" path="res://assets/sprites/ui/lifebarskull1.png" id="2_n5yd0"]
 [ext_resource type="Texture2D" uid="uid://bcj34fucp888b" path="res://assets/sprites/ui/lifebarskull2.png" id="3_5okmk"]
@@ -183,6 +184,7 @@ animations = [{
 }]
 
 [node name="LifebarCanvasLayer" type="CanvasLayer" unique_id=198287825]
+script = ExtResource("1_hud")
 
 [node name="HBoxContainer" type="HBoxContainer" parent="." unique_id=1595864661]
 offset_right = 40.0
