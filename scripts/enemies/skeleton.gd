@@ -73,26 +73,41 @@ func _setup_light_armor() -> void:
 
 
 func _on_light_armor_lit_changed(is_lit: bool) -> void:
-	# Enquanto estiver iluminado, o esqueleto fica parado.
+	# Enquanto estiver iluminado, o esqueleto para e assume pose de recuo sob a luz.
 	_stunned_by_light = is_lit
 	if _stunned_by_light:
 		is_attacking = false
 		hitbox_espada_shape.disabled = true
-		
+		if anim_sprite.sprite_frames and anim_sprite.sprite_frames.has_animation("Hurt"):
+			anim_sprite.play("Hurt")
+			anim_sprite.speed_scale = 0.4
+		elif anim_sprite.sprite_frames and anim_sprite.sprite_frames.has_animation("Idle"):
+			anim_sprite.play("Idle")
+	else:
+		anim_sprite.speed_scale = 1.0
+
+
 func _on_light_armor_broken() -> void:
+	anim_sprite.speed_scale = 1.0
 	gpu_particles_2d.restart()
 	gpu_particles_2d.emitting = true
-	UseCameraTween()		
+	UseCameraTween()
+
 
 func _physics_process(delta):
 	if is_dead:
 		return
 
 	if _stunned_by_light:
-		# Ainda aplica gravidade, mas não patrulha nem ataca.
+		# Ainda aplica gravidade, mas fica paralisado em tensão sob o feixe de luz.
 		if not is_on_floor():
 			velocity.y += gravity * delta
 		velocity.x = 0
+		if anim_sprite.sprite_frames and anim_sprite.sprite_frames.has_animation("Hurt"):
+			if anim_sprite.animation != "Hurt":
+				anim_sprite.play("Hurt")
+			elif not anim_sprite.is_playing():
+				anim_sprite.frame = 1
 		move_and_slide()
 		return
 	

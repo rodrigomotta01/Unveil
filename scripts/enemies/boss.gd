@@ -122,6 +122,7 @@ func _on_light_armor_changed(current: float, max_val: float) -> void:
 
 
 func _on_boss_armor_broken() -> void:
+	anim_sprite.speed_scale = 1.0
 	var tween := create_tween()
 	tween.tween_property(anim_sprite, "modulate", Color(0, 2, 2, 1), 0.1)
 	tween.tween_property(anim_sprite, "modulate", Color(1, 1, 1, 1), 0.15)
@@ -132,8 +133,11 @@ func _on_light_armor_lit_changed(is_lit: bool) -> void:
 	if _stunned_by_light:
 		is_attacking = false
 		hitbox_ataque_shape.disabled = true
+		anim_sprite.speed_scale = 0.35
 		if anim_sprite.animation == "Attack":
 			anim_sprite.play("Idle")
+	else:
+		anim_sprite.speed_scale = 1.0
 
 
 func _physics_process(delta: float) -> void:

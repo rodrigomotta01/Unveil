@@ -58,6 +58,7 @@ func _setup_light_armor() -> void:
 	armor.drain_per_second = light_armor_drain_per_second
 	armor.bar_offset = Vector2(0, -28)
 	armor.lit_changed.connect(_on_light_armor_lit_changed)
+	armor.armor_broken.connect(func() -> void: anim_sprite.speed_scale = 1.0)
 	add_child(armor)
 	_light_armor = armor
 
@@ -66,6 +67,7 @@ func _on_light_armor_lit_changed(is_lit: bool) -> void:
 	_stunned_by_light = is_lit
 	if is_lit and state == State.SLEEP:
 		_wake_up()
+	anim_sprite.speed_scale = 1.9 if is_lit else 1.0
 
 
 func _physics_process(delta: float) -> void:

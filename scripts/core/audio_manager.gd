@@ -13,6 +13,7 @@ const SFX_PATHS := {
 	"attack": "res://assets/audio/sfx/attack.wav",
 	"hit": "res://assets/audio/sfx/hit.wav",
 	"player_hurt": "res://assets/audio/sfx/player_hurt.wav",
+	"shield_drain": "res://assets/audio/sfx/shield_drain.wav",
 	"shield_break": "res://assets/audio/sfx/shield_break.wav",
 	"flashlight_toggle": "res://assets/audio/sfx/flashlight_toggle.wav",
 	"coin": "res://assets/audio/sfx/coin.wav",
