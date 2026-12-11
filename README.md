@@ -8,15 +8,15 @@ Explore fases sombrias usando sua **lanterna direcional** (com oclusão real por
 ## Recursos Implementados
 - **Ciclo completo de jogo:** Menu Principal (`Continuar`, `Novo Jogo`, `Controles`, volumes), Menu de Pausa (`Esc`), Tela de Morte e Tela de Vitória após derrotar o Boss.
 - **HUD completa:** corações de vida, contador persistente de moedas e barra dinâmica de vida + escudo de luz do Boss.
-- **Game Feel aprimorado:** Coyote Time, Jump Buffering, altura de pulo variável, Dash (`Shift`) com esquiva e rastro visual, e Hitstop nos impactos.
-- **Lanterna & `LightArmor`:** textura do feixe cacheada, bloqueio por paredes (`occluder_collision_mask`), barra visual de escudo e brilho progressivo nos inimigos iluminados.
+- **Game Feel aprimorado:** Coyote Time, Jump Buffering, altura de pulo fixa consistente, Dash (`Shift`) com esquiva e rastro visual, e Hitstop nos impactos.
+- **Lanterna & `LightArmor`:** textura do feixe cacheada, bloqueio por paredes (`occluder_collision_mask`), reação animada do inimigo sob a luz (recuo/tensão, tremor progressivo, partículas de luz, som de dreno e barra de escudo).
 - **Inimigos & Boss:** Esqueletos patrulheiros, Morcegos (`Bat`) que dormem até serem despertados pelo jogador ou pela lanterna, e Boss na Fase 3 com reset completo da arena ao morrer, animações de invocação/almas e checkpoint pré-arena.
 - **Áudio original:** `AudioManager` com pool de SFX procedurais e trilhas ambiente/boss próprias (sem material com direitos autorais).
 - **Persistência (`GameState`):** salva moedas, checkpoints por fase, fase atual e volumes em `user://savegame.cfg`.
 
 ## Controles
 - **A / D**: Mover para esquerda / direita
-- **Espaço**: Pular (segure para pulo alto; `S + Espaço` para descer de plataformas one-way)
+- **Espaço**: Pular (altura fixa; `S + Espaço` para descer de plataformas one-way)
 - **Shift**: Dash com breve invulnerabilidade
 - **Botão Direito do Mouse**: Ligar / desligar lanterna (mira segue o cursor)
 - **Botão Esquerdo do Mouse**: Ataque corpo a corpo

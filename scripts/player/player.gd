@@ -18,7 +18,6 @@ var health: int = MAX_HEALTH
 var is_dead: bool = false
 const SPEED: float = 400.0
 const JUMP_VELOCITY: float = -400.0
-const JUMP_CUT_MULTIPLIER: float = 0.5
 const COYOTE_TIME: float = 0.12
 const JUMP_BUFFER_TIME: float = 0.12
 
@@ -122,10 +121,6 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.y = JUMP_VELOCITY
 				AudioManager.play_sfx("jump", -2.0)
-
-		# Altura de pulo variável ao soltar o botão cedo
-		if Input.is_action_just_released("ui_accept") and velocity.y < 0.0:
-			velocity.y *= JUMP_CUT_MULTIPLIER
 
 		# Movimentação Horizontal (Livre para andar e virar enquanto ataca!)
 		var direction := Input.get_axis("Left", "Right")
