@@ -150,7 +150,7 @@ func _process(delta: float) -> void:
 		_debug_accum += delta
 		if _debug_accum >= debug_log_interval:
 			_debug_accum = 0.0
-			var target_name := _target.name if _target != null else "<no target>"
+			var target_name: String = String(_target.name) if _target != null else "<no target>"
 			print("[LightArmor] target=", target_name, " armor=", snappedf(armor, 0.01), "/", max_armor)
 
 	if armor <= 0.0:
