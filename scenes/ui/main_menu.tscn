@@ -1,43 +1,44 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
-[ext_resource type="Texture2D" uid="uid://qiujxjpex6gj" path="res://assets/backgrounds/BACKGROUND_0.png" id="2_bg"]
+[ext_resource type="Texture2D" uid="uid://qiujxjpex6gj" path="res://assets/backgrounds/BACKGROUND_0.png" id="2_bg0"]
+[ext_resource type="Texture2D" uid="uid://hmpqw2ghmsia" path="res://assets/backgrounds/BACKGROUND_1.png" id="3_bg1"]
+[ext_resource type="Texture2D" uid="uid://cwip7ltipl1y7" path="res://assets/backgrounds/BACKGROUND_2.png" id="4_bg2"]
+[ext_resource type="Texture2D" uid="uid://cwbno8w3aoqxd" path="res://assets/backgrounds/BACKGROUND_3.png" id="5_bg3"]
+[ext_resource type="Texture2D" uid="uid://g72vhpdqtf1y" path="res://assets/backgrounds/BACKGROUND_4.png" id="6_bg4"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.05, 0.06, 0.11, 0.88)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.58, 0.66, 0.88, 0.55)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+[sub_resource type="SystemFont" id="SystemFont_serif"]
+font_names = PackedStringArray("Cinzel", "Cormorant Garamond", "Palatino Linotype", "Georgia", "Times New Roman")
+subpixel_positioning = 0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
-bg_color = Color(0.11, 0.13, 0.22, 0.95)
+[sub_resource type="Gradient" id="Gradient_ash"]
+offsets = PackedFloat32Array(0, 0.2, 0.75, 1)
+colors = PackedColorArray(0.77, 0.85, 0.91, 0, 0.85, 0.82, 0.72, 0.55, 0.77, 0.85, 0.91, 0.3, 0.77, 0.85, 0.91, 0)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slider_bg"]
+bg_color = Color(0.08, 0.075, 0.11, 0.95)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.55, 0.68, 0.9, 0.5)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(0.651, 0.541, 0.357, 0.4)
+expand_margin_top = 2.0
+expand_margin_bottom = 2.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
-bg_color = Color(0.19, 0.23, 0.36, 1)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slider_fill"]
+bg_color = Color(0.651, 0.541, 0.357, 0.9)
+expand_margin_top = 2.0
+expand_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal"]
+bg_color = Color(0.035, 0.031, 0.055, 0.97)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.82, 0.9, 1, 0.85)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(0.651, 0.541, 0.357, 0.82)
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -48,26 +49,134 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Backdrop" type="TextureRect" parent="."]
-modulate = Color(0.35, 0.38, 0.5, 1)
+[node name="ObsidianBase" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("2_bg")
+mouse_filter = 2
+color = Color(0.035, 0.031, 0.055, 1)
+
+[node name="BackdropLayers" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Layer4" type="TextureRect" parent="BackdropLayers"]
+modulate = Color(0.3, 0.33, 0.48, 1)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -24.0
+offset_top = -12.0
+offset_right = 24.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("6_bg4")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="DarkOverlay" type="ColorRect" parent="."]
+[node name="Layer3" type="TextureRect" parent="BackdropLayers"]
+modulate = Color(0.24, 0.27, 0.4, 0.92)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -24.0
+offset_top = -12.0
+offset_right = 24.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("5_bg3")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Layer2" type="TextureRect" parent="BackdropLayers"]
+modulate = Color(0.19, 0.21, 0.32, 0.94)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -24.0
+offset_top = -12.0
+offset_right = 24.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("4_bg2")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Layer1" type="TextureRect" parent="BackdropLayers"]
+modulate = Color(0.15, 0.16, 0.25, 0.96)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -24.0
+offset_top = -12.0
+offset_right = 24.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_bg1")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Layer0" type="TextureRect" parent="BackdropLayers"]
+modulate = Color(0.1, 0.11, 0.17, 1)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -24.0
+offset_top = -12.0
+offset_right = 24.0
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg0")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="AtmosphericVignette" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.03, 0.04, 0.08, 0.65)
+mouse_filter = 2
+
+[node name="AshParticles" type="CPUParticles2D" parent="."]
+position = Vector2(960, 1090)
+amount = 42
+lifetime = 11.0
+preprocess = 4.0
+emission_shape = 3
+emission_rect_extents = Vector2(980, 20)
+direction = Vector2(0.12, -1)
+spread = 22.0
+gravity = Vector2(0, -6)
+initial_velocity_min = 18.0
+initial_velocity_max = 42.0
+scale_amount_min = 1.5
+scale_amount_max = 3.5
+color_ramp = SubResource("Gradient_ash")
 
 [node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -77,156 +186,363 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(460, 0)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
-
-[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/Panel"]
-layout_mode = 2
-theme_override_constants/margin_left = 36
-theme_override_constants/margin_top = 34
-theme_override_constants/margin_right = 36
-theme_override_constants/margin_bottom = 34
-
-[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Title" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.93, 0.85, 1)
-theme_override_font_sizes/font_size = 54
-text = "UNVEIL"
-horizontal_alignment = 1
-
-[node name="Subtitle" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.74, 0.9, 0.9)
-theme_override_font_sizes/font_size = 16
-text = "Ilumine as sombras. Quebre o véu."
-horizontal_alignment = 1
-
-[node name="Spacer" type="Control" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-
-[node name="ContinueButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
-text = "Continuar"
-
-[node name="NewGameButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
-text = "Novo Jogo"
-
-[node name="ControlsButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
-text = "Controles"
-
-[node name="QuitButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
-text = "Sair"
-
-[node name="AudioDivider" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
-layout_mode = 2
-
-[node name="AudioBox" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+[node name="MenuColumn" type="VBoxContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(560, 0)
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="MusicRow" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/AudioBox"]
+[node name="CrestOrnament" type="Control" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(560, 36)
 layout_mode = 2
+mouse_filter = 2
 
-[node name="Label" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/AudioBox/MusicRow"]
-custom_minimum_size = Vector2(90, 0)
+[node name="Title" type="Label" parent="CenterContainer/MenuColumn"]
 layout_mode = 2
-text = "Música"
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0.015, 0.04, 0.92)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 4
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 76
+text = "U  N  V  E  I  L"
+horizontal_alignment = 1
 
-[node name="MusicSlider" type="HSlider" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/AudioBox/MusicRow"]
+[node name="TitleDivider" type="Control" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(560, 28)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Subtitle" type="Label" parent="CenterContainer/MenuColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.773, 0.847, 0.91, 0.84)
+theme_override_colors/font_shadow_color = Color(0.02, 0.015, 0.04, 0.85)
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 18
+text = "Sob a Luz, Nenhuma Sombra Permanece"
+horizontal_alignment = 1
+
+[node name="TopSpacer" type="Control" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ContinueButton" type="Button" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.82)
+theme_override_colors/font_focus_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_hover_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_pressed_color = Color(0.651, 0.541, 0.357, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+text = "CONTINUAR"
+flat = true
+
+[node name="NewGameButton" type="Button" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.82)
+theme_override_colors/font_focus_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_hover_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_pressed_color = Color(0.651, 0.541, 0.357, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+text = "NOVO JOGO"
+flat = true
+
+[node name="ControlsButton" type="Button" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.82)
+theme_override_colors/font_focus_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_hover_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_pressed_color = Color(0.651, 0.541, 0.357, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+text = "CONTROLES"
+flat = true
+
+[node name="QuitButton" type="Button" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.74)
+theme_override_colors/font_focus_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_hover_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_pressed_color = Color(0.651, 0.541, 0.357, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+text = "SAIR"
+flat = true
+
+[node name="AudioSpacer" type="Control" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="AudioDivider" type="Control" parent="CenterContainer/MenuColumn"]
+custom_minimum_size = Vector2(560, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="AudioMargin" type="MarginContainer" parent="CenterContainer/MenuColumn"]
+layout_mode = 2
+theme_override_constants/margin_left = 76
+theme_override_constants/margin_right = 76
+
+[node name="AudioBox" type="VBoxContainer" parent="CenterContainer/MenuColumn/AudioMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MusicRow" type="HBoxContainer" parent="CenterContainer/MenuColumn/AudioMargin/AudioBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Label" type="Label" parent="CenterContainer/MenuColumn/AudioMargin/AudioBox/MusicRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.651, 0.541, 0.357, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 15
+text = "MÚSICA"
+
+[node name="MusicSlider" type="HSlider" parent="CenterContainer/MenuColumn/AudioMargin/AudioBox/MusicRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/slider = SubResource("StyleBoxFlat_slider_bg")
+theme_override_styles/grabber_area = SubResource("StyleBoxFlat_slider_fill")
+theme_override_styles/grabber_area_highlight = SubResource("StyleBoxFlat_slider_fill")
 max_value = 1.0
 step = 0.05
 value = 0.65
 
-[node name="SfxRow" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/AudioBox"]
+[node name="SfxRow" type="HBoxContainer" parent="CenterContainer/MenuColumn/AudioMargin/AudioBox"]
 layout_mode = 2
+theme_override_constants/separation = 14
 
-[node name="Label" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/AudioBox/SfxRow"]
-custom_minimum_size = Vector2(90, 0)
+[node name="Label" type="Label" parent="CenterContainer/MenuColumn/AudioMargin/AudioBox/SfxRow"]
+custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
-text = "Efeitos"
+theme_override_colors/font_color = Color(0.651, 0.541, 0.357, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 15
+text = "EFEITOS"
 
-[node name="SfxSlider" type="HSlider" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/AudioBox/SfxRow"]
+[node name="SfxSlider" type="HSlider" parent="CenterContainer/MenuColumn/AudioMargin/AudioBox/SfxRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/slider = SubResource("StyleBoxFlat_slider_bg")
+theme_override_styles/grabber_area = SubResource("StyleBoxFlat_slider_fill")
+theme_override_styles/grabber_area_highlight = SubResource("StyleBoxFlat_slider_fill")
 max_value = 1.0
 step = 0.05
 value = 0.85
 
-[node name="ControlsOverlay" type="PanelContainer" parent="."]
+[node name="ControlsOverlay" type="Control" parent="."]
 visible = false
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -260.0
-offset_top = -200.0
-offset_right = 260.0
-offset_bottom = 200.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
-[node name="MarginContainer" type="MarginContainer" parent="ControlsOverlay"]
-layout_mode = 2
-theme_override_constants/margin_left = 30
-theme_override_constants/margin_top = 26
-theme_override_constants/margin_right = 30
-theme_override_constants/margin_bottom = 26
+[node name="ModalDim" type="ColorRect" parent="ControlsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.018, 0.04, 0.84)
 
-[node name="VBoxContainer" type="VBoxContainer" parent="ControlsOverlay/MarginContainer"]
-layout_mode = 2
-theme_override_constants/separation = 12
+[node name="Center" type="CenterContainer" parent="ControlsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Header" type="Label" parent="ControlsOverlay/MarginContainer/VBoxContainer"]
+[node name="Frame" type="PanelContainer" parent="ControlsOverlay/Center"]
+custom_minimum_size = Vector2(640, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
-text = "Controles"
+theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
+
+[node name="FrameOrnament" type="Control" parent="ControlsOverlay/Center/Frame"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="ControlsOverlay/Center/Frame"]
+layout_mode = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 36
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 34
+
+[node name="VBoxContainer" type="VBoxContainer" parent="ControlsOverlay/Center/Frame/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 30
+text = "C O N T R O L E S"
 horizontal_alignment = 1
 
-[node name="ControlsText" type="Label" parent="ControlsOverlay/MarginContainer/VBoxContainer"]
+[node name="ModalDivider" type="Control" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "A / D  —  Mover
-Espaço  —  Pular (S + Espaço desce plataforma)
-Shift  —  Dash com esquiva
-Botão Direito do Mouse  —  Ligar / desligar Lanterna
-Botão Esquerdo do Mouse  —  Atacar
-E  —  Interagir (Checkpoints e Portais)
-Esc  —  Pausar"
+mouse_filter = 2
 
-[node name="CloseControlsButton" type="Button" parent="ControlsOverlay/MarginContainer/VBoxContainer"]
+[node name="ControlsGrid" type="GridContainer" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/h_separation = 32
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="KeyMove" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "A / D"
+
+[node name="ActMove" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Mover-se"
+
+[node name="KeyJump" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Espaço"
+
+[node name="ActJump" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Pular (S + Espaço desce plataforma)"
+
+[node name="KeyDash" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Shift"
+
+[node name="ActDash" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Dash com esquiva"
+
+[node name="KeyLantern" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Botão Direito"
+
+[node name="ActLantern" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Ligar / desligar Lanterna"
+
+[node name="KeyAttack" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Botão Esquerdo"
+
+[node name="ActAttack" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Atacar"
+
+[node name="KeyInteract" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "E"
+
+[node name="ActInteract" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Interagir (Checkpoints e Portais)"
+
+[node name="KeyPause" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Esc"
+
+[node name="ActPause" type="Label" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer/ControlsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.92)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "Pausar"
+
+[node name="BottomSpacer" type="Control" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CloseControlsButton" type="Button" parent="ControlsOverlay/Center/Frame/MarginContainer/VBoxContainer"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
-text = "Fechar"
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.82)
+theme_override_colors/font_focus_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_hover_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_pressed_color = Color(0.651, 0.541, 0.357, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+text = "FECHAR"
+flat = true

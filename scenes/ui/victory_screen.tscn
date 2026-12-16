@@ -2,41 +2,23 @@
 
 [ext_resource type="Script" path="res://scripts/ui/victory_screen.gd" id="1_victory"]
 
+[sub_resource type="SystemFont" id="SystemFont_serif"]
+font_names = PackedStringArray("Cinzel", "Cormorant Garamond", "Palatino Linotype", "Georgia", "Times New Roman")
+subpixel_positioning = 0
+
+[sub_resource type="Gradient" id="Gradient_gold_motes"]
+offsets = PackedFloat32Array(0, 0.2, 0.75, 1)
+colors = PackedColorArray(0.83, 0.71, 0.46, 0, 0.91, 0.85, 0.65, 0.65, 0.77, 0.85, 0.91, 0.35, 0.77, 0.85, 0.91, 0)
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.05, 0.06, 0.12, 0.94)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.9, 0.82, 0.52, 0.75)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
-bg_color = Color(0.11, 0.13, 0.22, 0.95)
+bg_color = Color(0.035, 0.031, 0.055, 0.96)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.85, 0.78, 0.5, 0.65)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+border_color = Color(0.831, 0.706, 0.459, 0.85)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
-bg_color = Color(0.2, 0.22, 0.34, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 0.92, 0.65, 0.95)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_btn"]
 
 [node name="VictoryScreen" type="CanvasLayer"]
 process_mode = 3
@@ -58,7 +40,24 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.02, 0.03, 0.07, 0.78)
+color = Color(0.02, 0.018, 0.045, 0.84)
+
+[node name="GoldMotes" type="CPUParticles2D" parent="Root"]
+process_mode = 3
+position = Vector2(960, 1080)
+amount = 36
+lifetime = 9.0
+preprocess = 3.0
+emission_shape = 3
+emission_rect_extents = Vector2(960, 20)
+direction = Vector2(0, -1)
+spread = 18.0
+gravity = Vector2(0, -10)
+initial_velocity_min = 24.0
+initial_velocity_max = 52.0
+scale_amount_min = 1.5
+scale_amount_max = 3.6
+color_ramp = SubResource("Gradient_gold_motes")
 
 [node name="CenterContainer" type="CenterContainer" parent="Root"]
 layout_mode = 1
@@ -69,54 +68,95 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Root/CenterContainer"]
-custom_minimum_size = Vector2(460, 0)
+custom_minimum_size = Vector2(620, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
+[node name="FrameOrnament" type="Control" parent="Root/CenterContainer/Panel"]
+layout_mode = 2
+mouse_filter = 2
+
 [node name="MarginContainer" type="MarginContainer" parent="Root/CenterContainer/Panel"]
 layout_mode = 2
-theme_override_constants/margin_left = 36
-theme_override_constants/margin_top = 34
-theme_override_constants/margin_right = 36
-theme_override_constants/margin_bottom = 34
+theme_override_constants/margin_left = 52
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 52
+theme_override_constants/margin_bottom = 38
 
 [node name="VBoxContainer" type="VBoxContainer" parent="Root/CenterContainer/Panel/MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
+
+[node name="CrestOrnament" type="Control" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+mouse_filter = 2
 
 [node name="Title" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.91, 0.66, 1)
-theme_override_font_sizes/font_size = 42
-text = "VITÓRIA"
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0.015, 0.04, 0.9)
+theme_override_constants/shadow_offset_y = 3
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 36
+text = "O  VÉU  FOI  ROMPIDO"
 horizontal_alignment = 1
+
+[node name="TitleDivider" type="Control" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+mouse_filter = 2
 
 [node name="Subtitle" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.84, 0.96, 0.95)
-theme_override_font_sizes/font_size = 18
-text = "O véu das sombras foi revelado."
+theme_override_colors/font_color = Color(0.773, 0.847, 0.91, 0.88)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 17
+text = "A luz atravessou o abismo e revelou o que restava na sombra."
 horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="CoinsLabel" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.9, 0.72, 1)
+theme_override_colors/font_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
 theme_override_font_sizes/font_size = 20
-text = "Moedas coletadas: 0"
+text = "Moedas Lunares Coletadas: 0"
 horizontal_alignment = 1
 
-[node name="ReplayButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 48)
+[node name="Spacer" type="Control" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
-text = "Jogar Novamente"
+mouse_filter = 2
 
-[node name="MenuButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+[node name="ReplayButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
-text = "Menu Principal"
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.84)
+theme_override_colors/font_focus_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_hover_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_pressed_color = Color(0.651, 0.541, 0.357, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+text = "JOGAR NOVAMENTE"
+flat = true
+
+[node name="MenuButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.875, 0.808, 0.76)
+theme_override_colors/font_focus_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_hover_color = Color(0.831, 0.706, 0.459, 1)
+theme_override_colors/font_pressed_color = Color(0.651, 0.541, 0.357, 1)
+theme_override_fonts/font = SubResource("SystemFont_serif")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_btn")
+text = "MENU PRINCIPAL"
+flat = true

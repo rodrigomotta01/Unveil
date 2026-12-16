@@ -202,22 +202,20 @@ frame_progress = 0.10699093
 [node name="Skull" type="AnimatedSprite2D" parent="Hearts/Life 1" unique_id=1253895922]
 position = Vector2(177.4, 62)
 sprite_frames = SubResource("SpriteFrames_ak4bo")
-animation = &"damage"
+animation = &"idle"
 
 [node name="DamageAnimation" type="AnimatedSprite2D" parent="Hearts/Life 1" unique_id=105881872]
 modulate = Color(4.8687005, 4.8687005, 4.8687005, 1)
 position = Vector2(177.4, 62)
 scale = Vector2(0.45, 0.459)
 sprite_frames = SubResource("SpriteFrames_tbi4y")
-frame = 16
-frame_progress = 1.0
 
 [node name="Life 2" type="Node2D" parent="Hearts" unique_id=651886122]
 
 [node name="Skull" type="AnimatedSprite2D" parent="Hearts/Life 2" unique_id=64261349]
 position = Vector2(203.4, 62)
 sprite_frames = SubResource("SpriteFrames_ak4bo")
-animation = &"damage"
+animation = &"idle"
 
 [node name="DamageAnimation" type="AnimatedSprite2D" parent="Hearts/Life 2" unique_id=718574855]
 modulate = Color(4.8687005, 4.8687005, 4.8687005, 1)
