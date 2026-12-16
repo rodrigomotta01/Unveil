@@ -78,9 +78,16 @@ func _physics_process(_delta: float) -> void:
 # =========================
 
 func _start_movement() -> void:
-	var move_direction := _get_move_direction()
+	var move_direction: Vector2 = _get_move_direction()
+	var distance: float = move_direction.length()
+	if distance <= 0.0:
+		return
 
-	var duration := move_direction.length() / (move_speed * _platform_center)
+	var speed_px: float = maxf(move_speed * _platform_center, 0.001)
+	var duration: float = distance / speed_px
+
+	if is_instance_valid(_tween):
+		_tween.kill()
 
 	_tween = create_tween()
 	_tween.set_loops()
@@ -104,9 +111,9 @@ func _start_movement() -> void:
 
 func _get_move_direction() -> Vector2:
 	if move_horizontal:
-		return Vector2.RIGHT * _distance * horizontal_direction
+		return Vector2.RIGHT * _distance * float(horizontal_direction)
 
-	return Vector2.DOWN * _distance * vertical_direction
+	return Vector2.DOWN * _distance * float(vertical_direction)
 
 
 # =========================
@@ -115,22 +122,27 @@ func _get_move_direction() -> Vector2:
 
 func _connect_to_flashlight() -> void:
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 
-	var players := get_tree().get_nodes_in_group("player")
+	var players: Array[Node] = get_tree().get_nodes_in_group("player")
 
 	if players.is_empty():
 		push_warning("Nenhum player encontrado no grupo 'player'")
 		return
 
-	var flashlight = players[0].get_node_or_null("FlashlightDummy")
+	var flashlight: Node = players[0].get_node_or_null("FlashlightDummy")
 
 	if flashlight == null:
 		push_warning("FlashlightDummy não encontrado no player")
 		return
 
-	flashlight.target_entered.connect(_on_light_entered)
-	flashlight.target_exited.connect(_on_light_exited)
-	flashlight.flashlight_toggled.connect(_on_flashlight_toggled)
+	if not flashlight.target_entered.is_connected(_on_light_entered):
+		flashlight.target_entered.connect(_on_light_entered)
+	if not flashlight.target_exited.is_connected(_on_light_exited):
+		flashlight.target_exited.connect(_on_light_exited)
+	if not flashlight.flashlight_toggled.is_connected(_on_flashlight_toggled):
+		flashlight.flashlight_toggled.connect(_on_flashlight_toggled)
 
 
 func _on_light_entered(body: Node2D) -> void:

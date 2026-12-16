@@ -4,11 +4,13 @@ extends Area2D
 @onready var espinho: Sprite2D = $espinho
 
 # Evita múltiplos danos em áreas sobrepostas apenas para o Player
-var _player_atingido := false
+var _player_atingido: bool = false
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+	if not body_exited.is_connected(_on_body_exited):
+		body_exited.connect(_on_body_exited)
 
 func _on_body_entered(body: Node2D) -> void:
 	# CASO 1: Se for o Esqueleto ou qualquer inimigo no grupo "Enemies"
@@ -26,9 +28,11 @@ func _on_body_entered(body: Node2D) -> void:
 
 		# Só teleporta se o dano não matou o player
 		if not body.is_dead:
-			var game = get_tree().get_first_node_in_group("game")
+			var game: Node = get_tree().get_first_node_in_group("game")
 			if game and game.has_method("get_last_checkpoint"):
 				await get_tree().create_timer(0.15).timeout
+				if not is_inside_tree():
+					return
 				if is_instance_valid(body) and not body.is_dead:
 					body.global_position = game.get_last_checkpoint()
 					body.velocity = Vector2.ZERO

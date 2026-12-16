@@ -43,9 +43,9 @@ func _ready() -> void:
 
 
 func _resolve_level_section() -> String:
-	var parent_node := get_parent()
-	if parent_node and "save_section" in parent_node:
-		return String(parent_node.save_section)
+	var parent_node: Node = get_parent()
+	if is_instance_valid(parent_node) and "save_section" in parent_node:
+		return String(parent_node.get("save_section"))
 	return ""
 
 func play() -> void:
@@ -55,14 +55,17 @@ func play() -> void:
 
 	# Espera 1 frame pra garantir que o resto da cena já entrou na árvore.
 	await get_tree().process_frame
+	if not is_inside_tree():
+		_playing = false
+		return
 
 	var return_camera: Camera2D = get_viewport().get_camera_2d()
-	var player := get_tree().get_first_node_in_group(player_group)
+	var player: Node = get_tree().get_first_node_in_group(player_group)
 	if is_instance_valid(player):
 		if block_player_while_playing:
 			_block_player(player)
 
-		var maybe_cam := player.get_node_or_null(player_camera_path)
+		var maybe_cam: Node = player.get_node_or_null(player_camera_path)
 		if maybe_cam is Camera2D:
 			return_camera = maybe_cam
 
@@ -74,16 +77,28 @@ func play() -> void:
 
 	if start_delay > 0.0:
 		await get_tree().create_timer(start_delay).timeout
+		if not is_inside_tree():
+			_unblock_player()
+			_playing = false
+			return
 
-	var end_pos := return_camera.global_position if is_instance_valid(return_camera) else _compute_start_position(return_camera)
-	var tween := create_tween()
+	var end_pos: Vector2 = return_camera.global_position if is_instance_valid(return_camera) else _compute_start_position(return_camera)
+	var tween: Tween = create_tween()
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(_intro_camera, "global_position", end_pos, duration)
 	await tween.finished
+	if not is_inside_tree():
+		_unblock_player()
+		_playing = false
+		return
 
 	if hold_end > 0.0:
 		await get_tree().create_timer(hold_end).timeout
+		if not is_inside_tree():
+			_unblock_player()
+			_playing = false
+			return
 
 	if is_instance_valid(return_camera):
 		return_camera.make_current()
@@ -146,16 +161,16 @@ func _unblock_player() -> void:
 		_blocked_player_prev.clear()
 		return
 
-	_blocked_player.set_physics_process(_blocked_player_prev.get("physics", true))
-	_blocked_player.set_process(_blocked_player_prev.get("idle", true))
+	_blocked_player.set_physics_process(bool(_blocked_player_prev.get("physics", true)))
+	_blocked_player.set_process(bool(_blocked_player_prev.get("idle", true)))
 
 	if block_player_input:
 		if _blocked_player.has_method("set_process_input"):
-			_blocked_player.set_process_input(_blocked_player_prev.get("input", true))
+			_blocked_player.set_process_input(bool(_blocked_player_prev.get("input", true)))
 		if _blocked_player.has_method("set_process_unhandled_input"):
-			_blocked_player.set_process_unhandled_input(_blocked_player_prev.get("unhandled_input", true))
+			_blocked_player.set_process_unhandled_input(bool(_blocked_player_prev.get("unhandled_input", true)))
 		if _blocked_player.has_method("set_process_unhandled_key_input"):
-			_blocked_player.set_process_unhandled_key_input(_blocked_player_prev.get("unhandled_key_input", true))
+			_blocked_player.set_process_unhandled_key_input(bool(_blocked_player_prev.get("unhandled_key_input", true)))
 
 	_blocked_player = null
 	_blocked_player_prev.clear()

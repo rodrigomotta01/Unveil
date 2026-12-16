@@ -17,20 +17,23 @@
 [ext_resource type="PackedScene" uid="uid://cfpvoaio4756c" path="res://scenes/mechanics/checkpoints.tscn" id="16_chkpt"]
 [ext_resource type="PackedScene" uid="uid://x4ghw7fcouye" path="res://scenes/entities/bat.tscn" id="17_bat3"]
 
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/props/gothic_lantern.png" id="18_lantern"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/props/weathered_gravestone.png" id="19_grave"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/props/ruined_pillar.png" id="20_pillar"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/props/tattered_banner.png" id="21_banner"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/props/rune_monolith.png" id="22_monolith"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/props/hanging_chain.png" id="23_chain"]
+
 [sub_resource type="Environment" id="Environment_13wyk"]
 background_mode = 3
 glow_enabled = true
-glow_intensity = 0.2
-glow_strength = 0.8
-glow_bloom = 0.7
+glow_intensity = 0.25
+glow_strength = 0.85
+glow_bloom = 0.6
 glow_blend_mode = 0
 glow_hdr_threshold = 0.0
 glow_hdr_scale = 1.0
 glow_hdr_luminance_cap = 110.0
-fog_mode = 1
-fog_light_color = Color(0.94101983, 0.9363209, 0.9911826, 1)
-fog_light_energy = 12.63
-fog_density = 1.0
 
 [sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_khbvl"]
 normal = Vector2(0.99988693, -0.015035802)
@@ -577,6 +580,10 @@ b = Vector2(-4, -1)
 a = Vector2(-4, 4)
 b = Vector2(2125, 4)
 
+[sub_resource type="Gradient" id="Gradient_f3ash"]
+offsets = PackedFloat32Array(0, 0.25, 0.75, 1)
+colors = PackedColorArray(0.85, 0.55, 1, 0, 0.85, 0.55, 1, 0.65, 1, 0.72, 0.45, 0.55, 1, 0.72, 0.45, 0)
+
 [node name="Fase3" type="Node2D" unique_id=1618913817]
 script = ExtResource("1_frsun")
 
@@ -626,12 +633,12 @@ metadata/_edit_lock_ = true
 [node name="Parallax2DBackground4" type="Parallax2D" parent="ParallaxBackground" unique_id=228814245]
 z_index = -2
 scroll_scale = Vector2(0.3, 0.3)
-repeat_size = Vector2(400, 0)
-repeat_times = 5
+repeat_size = Vector2(1465, 0)
+repeat_times = 2
 
 [node name="Sprite2D" type="Sprite2D" parent="ParallaxBackground/Parallax2DBackground4" unique_id=557920491]
-modulate = Color(0.45020777, 0.0025964319, 0.822043, 1)
-position = Vector2(204.01926, 209.5)
+modulate = Color(0.55, 0.18, 0.88, 1)
+position = Vector2(732.5, 209.5)
 scale = Vector2(2.8608434, 3.1624994)
 texture = ExtResource("5_6ydiw")
 
@@ -650,13 +657,13 @@ metadata/_edit_lock_ = true
 [node name="Parallax2DBackground5" type="Parallax2D" parent="ParallaxBackground" unique_id=1174153913]
 z_index = -2
 scroll_scale = Vector2(0.4, 0.4)
-repeat_size = Vector2(910, 0)
-repeat_times = 3
+repeat_size = Vector2(1391, 0)
+repeat_times = 2
 metadata/_edit_lock_ = true
 
 [node name="Sprite2D" type="Sprite2D" parent="ParallaxBackground/Parallax2DBackground5" unique_id=2127852328]
-modulate = Color(0.2486859, 0.0010574807, 0.4723096, 1)
-position = Vector2(398.688, 403.99997)
+modulate = Color(0.32, 0.08, 0.56, 1)
+position = Vector2(695.5, 404.0)
 scale = Vector2(2.7175312, 1.9111979)
 texture = ExtResource("6_5q615")
 metadata/_edit_lock_ = true
@@ -742,37 +749,37 @@ shape = SubResource("SegmentShape2D_dkjnu")
 [node name="Espinhos" type="Node2D" parent="." unique_id=996813539]
 
 [node name="espinhos_area" parent="Espinhos" unique_id=1159526242 instance=ExtResource("14_13wyk")]
-position = Vector2(984, 568)
+position = Vector2(972, 568)
 
 [node name="espinhos_area2" parent="Espinhos" unique_id=1969042619 instance=ExtResource("14_13wyk")]
-position = Vector2(1179, 572)
+position = Vector2(1172, 568)
 
 [node name="espinhos_area3" parent="Espinhos" unique_id=805398641 instance=ExtResource("14_13wyk")]
-position = Vector2(1377, 571)
+position = Vector2(1372, 568)
 
 [node name="espinhos_area4" parent="Espinhos" unique_id=469767030 instance=ExtResource("14_13wyk")]
-position = Vector2(1577, 572)
+position = Vector2(1572, 568)
 
 [node name="espinhos_area5" parent="Espinhos" unique_id=1147929046 instance=ExtResource("14_13wyk")]
-position = Vector2(1776, 573)
+position = Vector2(1772, 568)
 
 [node name="espinhos_area6" parent="Espinhos" unique_id=1446478315 instance=ExtResource("14_13wyk")]
-position = Vector2(1976, 572)
+position = Vector2(1972, 568)
 
 [node name="espinhos_area7" parent="Espinhos" unique_id=128093262 instance=ExtResource("14_13wyk")]
-position = Vector2(2175, 569)
+position = Vector2(2172, 568)
 
 [node name="espinhos_area8" parent="Espinhos" unique_id=630740570 instance=ExtResource("14_13wyk")]
-position = Vector2(2375, 568)
+position = Vector2(2372, 568)
 
 [node name="espinhos_area9" parent="Espinhos" unique_id=666121758 instance=ExtResource("14_13wyk")]
-position = Vector2(2576, 568)
+position = Vector2(2572, 568)
 
 [node name="espinhos_area10" parent="Espinhos" unique_id=2031017865 instance=ExtResource("14_13wyk")]
-position = Vector2(2775, 565)
+position = Vector2(2772, 565)
 
 [node name="espinhos_area11" parent="Espinhos" unique_id=2038708917 instance=ExtResource("14_13wyk")]
-position = Vector2(2938, 563)
+position = Vector2(2972, 563)
 
 [node name="Falling Plaforms" type="Node2D" parent="." unique_id=871732656]
 
@@ -788,7 +795,194 @@ position = Vector2(2470, 307)
 [node name="Checkpoints" type="Node2D" parent="." unique_id=1904412310]
 
 [node name="PreBossCheckpoint" parent="Checkpoints" unique_id=1904412311 instance=ExtResource("16_chkpt")]
-position = Vector2(720, 480)
+position = Vector2(720, 345)
+
+[node name="Props" type="Node2D" parent="." unique_id=2200100029]
+
+[node name="GothicLantern1" type="Sprite2D" parent="Props" unique_id=2200100001]
+z_index = 0
+position = Vector2(-50, 495)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("18_lantern")
+
+[node name="PointLight2D" type="PointLight2D" parent="Props/GothicLantern1" unique_id=2200100002]
+position = Vector2(0, -19)
+color = Color(1, 0.74, 0.45, 1)
+energy = 2.8
+range_z_min = -2
+range_z_max = 2
+texture = SubResource("GradientTexture2D_6uti7")
+texture_scale = 3.0
+[node name="GothicLantern2" type="Sprite2D" parent="Props" unique_id=2200100003]
+z_index = 0
+position = Vector2(210, 431)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("18_lantern")
+
+[node name="PointLight2D" type="PointLight2D" parent="Props/GothicLantern2" unique_id=2200100004]
+position = Vector2(0, -19)
+color = Color(1, 0.74, 0.45, 1)
+energy = 2.8
+range_z_min = -2
+range_z_max = 2
+texture = SubResource("GradientTexture2D_6uti7")
+texture_scale = 3.0
+[node name="GothicLantern3" type="Sprite2D" parent="Props" unique_id=2200100005]
+z_index = 0
+position = Vector2(450, 367)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("18_lantern")
+
+[node name="PointLight2D" type="PointLight2D" parent="Props/GothicLantern3" unique_id=2200100006]
+position = Vector2(0, -19)
+color = Color(1, 0.74, 0.45, 1)
+energy = 2.8
+range_z_min = -2
+range_z_max = 2
+texture = SubResource("GradientTexture2D_6uti7")
+texture_scale = 3.0
+[node name="GothicLantern4" type="Sprite2D" parent="Props" unique_id=2200100007]
+z_index = 0
+position = Vector2(660, 367)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("18_lantern")
+
+[node name="PointLight2D" type="PointLight2D" parent="Props/GothicLantern4" unique_id=2200100008]
+position = Vector2(0, -19)
+color = Color(1, 0.74, 0.45, 1)
+energy = 2.8
+range_z_min = -2
+range_z_max = 2
+texture = SubResource("GradientTexture2D_6uti7")
+texture_scale = 3.0
+[node name="GothicLantern5" type="Sprite2D" parent="Props" unique_id=2200100009]
+z_index = 0
+position = Vector2(815, 367)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("18_lantern")
+
+[node name="PointLight2D" type="PointLight2D" parent="Props/GothicLantern5" unique_id=2200100010]
+position = Vector2(0, -19)
+color = Color(1, 0.74, 0.45, 1)
+energy = 2.8
+range_z_min = -2
+range_z_max = 2
+texture = SubResource("GradientTexture2D_6uti7")
+texture_scale = 3.0
+[node name="WeatheredGravestone1" type="Sprite2D" parent="Props" unique_id=2200100011]
+z_index = 0
+position = Vector2(10, 516)
+scale = Vector2(1.2, 1.2)
+texture = ExtResource("19_grave")
+[node name="WeatheredGravestone2" type="Sprite2D" parent="Props" unique_id=2200100012]
+z_index = 0
+position = Vector2(390, 388)
+scale = Vector2(1.2, 1.2)
+texture = ExtResource("19_grave")
+[node name="WeatheredGravestone3" type="Sprite2D" parent="Props" unique_id=2200100013]
+z_index = 0
+position = Vector2(520, 388)
+scale = Vector2(1.2, 1.2)
+texture = ExtResource("19_grave")
+[node name="RuinedPillar1" type="Sprite2D" parent="Props" unique_id=2200100014]
+z_index = 0
+position = Vector2(-130, 491)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("20_pillar")
+[node name="RuinedPillar2" type="Sprite2D" parent="Props" unique_id=2200100015]
+z_index = 0
+position = Vector2(610, 427)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("20_pillar")
+[node name="RuinedPillar3" type="Sprite2D" parent="Props" unique_id=2200100016]
+z_index = 0
+position = Vector2(850, 491)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("20_pillar")
+[node name="RuinedPillar4" type="Sprite2D" parent="Props" unique_id=2200100017]
+z_index = 0
+position = Vector2(1040, 345)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("20_pillar")
+[node name="RuinedPillar5" type="Sprite2D" parent="Props" unique_id=2200100018]
+z_index = 0
+position = Vector2(2790, 233)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("20_pillar")
+[node name="TatteredBanner1" type="Sprite2D" parent="Props" unique_id=2200100019]
+z_index = 2
+position = Vector2(-240, 290)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("21_banner")
+[node name="TatteredBanner2" type="Sprite2D" parent="Props" unique_id=2200100020]
+z_index = 2
+position = Vector2(-340, 290)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("21_banner")
+[node name="TatteredBanner3" type="Sprite2D" parent="Props" unique_id=2200100021]
+z_index = 2
+position = Vector2(3240, 260)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("21_banner")
+[node name="TatteredBanner4" type="Sprite2D" parent="Props" unique_id=2200100022]
+z_index = 2
+position = Vector2(3140, 250)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("21_banner")
+[node name="RuneMonolith1" type="Sprite2D" parent="Props" unique_id=2200100023]
+z_index = 0
+position = Vector2(490, 370)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("22_monolith")
+
+[node name="PointLight2D" type="PointLight2D" parent="Props/RuneMonolith1" unique_id=2200100024]
+position = Vector2(0, -6)
+color = Color(0.55, 0.85, 1, 1)
+energy = 2.0
+range_z_min = -2
+range_z_max = 2
+texture = SubResource("GradientTexture2D_6uti7")
+texture_scale = 2.2
+[node name="RuneMonolith2" type="Sprite2D" parent="Props" unique_id=2200100025]
+z_index = 0
+position = Vector2(780, 370)
+scale = Vector2(1.3, 1.3)
+texture = ExtResource("22_monolith")
+
+[node name="PointLight2D" type="PointLight2D" parent="Props/RuneMonolith2" unique_id=2200100026]
+position = Vector2(0, -6)
+color = Color(0.55, 0.85, 1, 1)
+energy = 2.0
+range_z_min = -2
+range_z_max = 2
+texture = SubResource("GradientTexture2D_6uti7")
+texture_scale = 2.2
+[node name="HangingChain1" type="Sprite2D" parent="Props" unique_id=2200100027]
+z_index = 0
+position = Vector2(675, 463)
+scale = Vector2(1.0, 0.9)
+texture = ExtResource("23_chain")
+[node name="HangingChain2" type="Sprite2D" parent="Props" unique_id=2200100028]
+z_index = 0
+position = Vector2(775, 463)
+scale = Vector2(1.0, 0.9)
+texture = ExtResource("23_chain")
+[node name="SanctuaryAsh" type="CPUParticles2D" parent="." unique_id=2200100030]
+z_index = 2
+position = Vector2(1400, 320)
+amount = 85
+lifetime = 4.5
+preprocess = 2.0
+emission_shape = 3
+emission_rect_extents = Vector2(1700, 260)
+direction = Vector2(0.5, -1)
+spread = 45.0
+gravity = Vector2(10, -8)
+initial_velocity_min = 10.0
+initial_velocity_max = 28.0
+scale_amount_min = 1.6
+scale_amount_max = 3.4
+color_ramp = SubResource("Gradient_f3ash")
 
 [node name="Enemies" type="Node2D" parent="." unique_id=1905520000]
 
