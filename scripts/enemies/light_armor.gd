@@ -30,7 +30,7 @@ signal armor_changed(current: float, max_val: float)
 
 var shield_broken_effect: AnimatedSprite2D = null
 
-var armor: float
+var armor: float = 0.0
 var is_broken: bool = false
 
 var _is_lit: bool = false
@@ -44,6 +44,7 @@ var _pulse_time: float = 0.0
 var _drain_sfx_timer: float = 0.0
 var _visual_bar: _LightArmorBar = null
 var _drain_particles: CPUParticles2D = null
+var _break_flash_tween: Tween = null
 
 
 class _LightArmorBar extends Node2D:
@@ -158,14 +159,25 @@ func _process(delta: float) -> void:
 
 
 func reset_armor() -> void:
+	if _break_flash_tween and _break_flash_tween.is_valid():
+		_break_flash_tween.kill()
+		_break_flash_tween = null
 	is_broken = false
 	armor = max_armor
 	_pulse_time = 0.0
 	_drain_sfx_timer = 0.0
 	_set_lit(false)
 	_reset_sprite_tremor()
+	if is_instance_valid(_drain_particles):
+		_drain_particles.emitting = false
+	if is_instance_valid(_target):
+		_target.modulate = _original_modulate
 	armor_changed.emit(armor, max_armor)
 	_update_visual_feedback()
+	if is_instance_valid(_target) and is_instance_valid(_flashlight) and _flashlight.has_method("get_lit_targets"):
+		var lit_targets: Array[Node2D] = _flashlight.get_lit_targets()
+		if _target in lit_targets:
+			_set_lit(true)
 
 
 func is_intact() -> bool:
@@ -329,12 +341,14 @@ func _play_break_flash() -> void:
 	if _target == null:
 		return
 
-	var t := create_tween()
-	t.set_trans(Tween.TRANS_SINE)
-	t.set_ease(Tween.EASE_OUT)
+	if _break_flash_tween and _break_flash_tween.is_valid():
+		_break_flash_tween.kill()
+	_break_flash_tween = create_tween()
+	_break_flash_tween.set_trans(Tween.TRANS_SINE)
+	_break_flash_tween.set_ease(Tween.EASE_OUT)
 	_target.modulate = _original_modulate
-	t.tween_property(_target, "modulate", Color(2.2, 2.4, 2.6, 1), break_flash_duration * 0.5)
-	t.tween_property(_target, "modulate", _original_modulate, break_flash_duration * 0.5)
+	_break_flash_tween.tween_property(_target, "modulate", Color(2.2, 2.4, 2.6, 1), break_flash_duration * 0.5)
+	_break_flash_tween.tween_property(_target, "modulate", _original_modulate, break_flash_duration * 0.5)
 
 
 func _spawn_break_light() -> void:

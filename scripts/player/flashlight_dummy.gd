@@ -8,6 +8,7 @@ signal flashlight_toggled(is_on: bool)
 const CONE_TEX_SIZE: int = 128
 
 static var _cone_texture_cache: Dictionary = {}
+static var _tip_glow_texture: Texture2D = null
 
 @export var enabled: bool = false:
 	set(value):
@@ -56,10 +57,12 @@ static var _cone_texture_cache: Dictionary = {}
 		queue_redraw()
 
 @onready var _light: PointLight2D = $Light
+@onready var _tip_glow: PointLight2D = get_node_or_null("TipGlow") as PointLight2D
 @onready var _beam_area: Area2D = $BeamArea
 @onready var _beam_collision: CollisionPolygon2D = $BeamArea/BeamCollision
 
 var _prev_overlapping: Dictionary = {}
+var _tip_pulse_time: float = 0.0
 
 
 func _ready() -> void:
@@ -70,13 +73,17 @@ func _ready() -> void:
 
 	_update_light_texture()
 	_update_light_texture_scale()
+	_setup_tip_glow()
 	_update_beam_geometry()
 	_update_enabled()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_aim_to_mouse()
 	_emit_overlap_signals()
+	if is_instance_valid(_tip_glow) and enabled:
+		_tip_pulse_time += delta
+		_tip_glow.energy = 2.1 + 0.35 * sin(_tip_pulse_time * 12.0)
 
 
 func _draw() -> void:
@@ -105,6 +112,9 @@ func _update_enabled() -> void:
 	if not is_inside_tree():
 		return
 	_light.visible = enabled
+	if is_instance_valid(_tip_glow):
+		_tip_glow.visible = enabled
+		_tip_glow.enabled = enabled
 	_beam_area.monitoring = enabled
 	set_process(enabled)
 	if not enabled and not _prev_overlapping.is_empty():
@@ -250,10 +260,25 @@ func _generate_cone_texture(w: int, h: int) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("Flashlight"):
-		var parent_node := get_parent()
-		if parent_node and parent_node.get("is_dead") == true:
-			return
-		enabled = not enabled
-		AudioManager.play_sfx("flashlight_toggle", -4.0)
+func _setup_tip_glow() -> void:
+	if not is_instance_valid(_tip_glow):
+		return
+	if _tip_glow_texture == null:
+		var grad: Gradient = Gradient.new()
+		grad.colors = PackedColorArray([
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(0.8, 0.92, 1.0, 0.45),
+			Color(0.6, 0.82, 1.0, 0.0),
+		])
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		var radial: GradientTexture2D = GradientTexture2D.new()
+		radial.width = 64
+		radial.height = 64
+		radial.fill = GradientTexture2D.FILL_RADIAL
+		radial.fill_from = Vector2(0.5, 0.5)
+		radial.fill_to = Vector2(0.5, 0.0)
+		radial.gradient = grad
+		_tip_glow_texture = radial
+	_tip_glow.texture = _tip_glow_texture
+	_tip_glow.visible = enabled
+	_tip_glow.enabled = enabled
