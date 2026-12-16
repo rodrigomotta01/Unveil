@@ -491,7 +491,7 @@ animations = [{
 "speed": 15.0
 }]
 
-[node name="Boss" type="CharacterBody2D" unique_id=702295039]
+[node name="Boss" type="CharacterBody2D" unique_id=702295039 groups=["Enemies"]]
 collision_layer = 16
 collision_mask = 0
 script = ExtResource("1_2avx2")
@@ -502,21 +502,22 @@ shape = SubResource("RectangleShape2D_mautr")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1617496902]
 sprite_frames = SubResource("SpriteFrames_6sve4")
-animation = &"Summon"
-frame = 4
-frame_progress = 1.0
+animation = &"Idle"
+autoplay = "Idle"
 
 [node name="AreaAtaqueDetect" type="Area2D" parent="." unique_id=1750762823]
-collision_layer = 2
+collision_layer = 0
 collision_mask = 2
+monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="AreaAtaqueDetect" unique_id=1632500325]
 position = Vector2(15.875, -4)
 shape = SubResource("RectangleShape2D_0onds")
 
 [node name="HitboxAtaque" type="Area2D" parent="." unique_id=1464306832]
-collision_layer = 2
+collision_layer = 0
 collision_mask = 2
+monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitboxAtaque" unique_id=1309652201]
 position = Vector2(20, -4)

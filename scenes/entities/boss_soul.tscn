@@ -141,9 +141,9 @@ radius = 12.0
 [sub_resource type="CircleShape2D" id="CircleShape2D_vvo5n"]
 radius = 12.369317
 
-[node name="boss_soul" type="CharacterBody2D" unique_id=1637050184]
+[node name="boss_soul" type="CharacterBody2D" unique_id=1637050184 groups=["boss_souls", "light_target"]]
 collision_layer = 16
-collision_mask = 2
+collision_mask = 0
 script = ExtResource("1_oh1tb")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1152751105]
@@ -154,8 +154,9 @@ animation = &"SummonIdle"
 frame_progress = 0.2012296
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1223134020]
-collision_layer = 16
+collision_layer = 0
 collision_mask = 2
+monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D" unique_id=282689859]
 position = Vector2(-2, 8)

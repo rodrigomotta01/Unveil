@@ -413,6 +413,7 @@ script = ExtResource("7_batscript")
 scale = Vector2(1.8, 1.8)
 sprite_frames = SubResource("SpriteFrames_v4w8d")
 animation = &"Sleep"
+autoplay = "Sleep"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1832919192]
 position = Vector2(0, 2)
@@ -421,6 +422,7 @@ shape = SubResource("RectangleShape2D_5fn3r")
 [node name="HitArea" type="Area2D" parent="." unique_id=1832919201]
 collision_layer = 0
 collision_mask = 2
+monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="HitArea" unique_id=1832919202]
 shape = SubResource("CircleShape2D_bat_hit")
