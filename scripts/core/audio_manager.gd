@@ -3,7 +3,10 @@ extends Node
 const MUSIC_TRACKS := {
 	"menu": "res://assets/audio/music/unveil_theme.ogg",
 	"level": "res://assets/audio/music/unveil_theme.ogg",
-	"boss": "res://assets/audio/music/boss_theme.ogg",
+	"fase_1": "res://assets/audio/music/unveil_theme.ogg",
+	"fase_2": "res://assets/audio/music/fase2_catacombs.wav",
+	"fase_3": "res://assets/audio/music/fase3_sanctum.wav",
+	"boss": "res://assets/audio/music/boss_dark_souls.wav",
 }
 
 const SFX_PATHS := {
@@ -96,6 +99,13 @@ func play_music(track_name: String, fade_duration: float = 0.6) -> void:
 		stream = load(path)
 		if stream is AudioStreamOggVorbis:
 			(stream as AudioStreamOggVorbis).loop = true
+		elif stream is AudioStreamWAV:
+			var wav: AudioStreamWAV = stream as AudioStreamWAV
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			var total_frames: int = int(round(wav.get_length() * float(wav.mix_rate)))
+			if total_frames > 0:
+				wav.loop_end = total_frames
 		_music_cache[track_name] = stream
 
 	_current_track = track_name

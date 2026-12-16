@@ -3,6 +3,7 @@ extends LevelBase
 
 func _init() -> void:
 	save_section = "fase_3"
+	music_track = "fase_3"
 
 
 func reset_boss_arena() -> void:
