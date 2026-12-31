@@ -573,7 +573,6 @@ func _cancel_sword_light() -> void:
 
 func _compute_sword_light_aim_angle() -> float:
 	var base_angle: float = 0.0 if _facing_direction >= 0.0 else PI
-	var max_tilt: float = deg_to_rad(42.0)
 	var vertical_axis: float = 0.0
 	if InputMap.has_action("Up") and Input.is_action_pressed("Up"):
 		vertical_axis -= 1.0
@@ -584,16 +583,16 @@ func _compute_sword_light_aim_angle() -> float:
 	elif Input.is_action_pressed("ui_down"):
 		vertical_axis += 1.0
 	if vertical_axis != 0.0:
+		# Steep tilt: -58 deg upward, +68 deg downward so players illuminate platforms/enemies below cleanly
+		var tilt_deg: float = 68.0 if vertical_axis > 0.0 else 58.0
 		var tilt_sign: float = vertical_axis * (1.0 if _facing_direction >= 0.0 else -1.0)
-		return base_angle + tilt_sign * deg_to_rad(32.0)
+		return base_angle + tilt_sign * deg_to_rad(tilt_deg)
 
 	if is_instance_valid(flashlight):
 		var to_mouse: Vector2 = get_global_mouse_position() - flashlight.global_position
-		if to_mouse.length_squared() > 400.0:
-			var raw_angle: float = to_mouse.angle()
-			var rel: float = wrapf(raw_angle - base_angle, -PI, PI)
-			if absf(rel) <= deg_to_rad(70.0):
-				return base_angle + clampf(rel, -max_tilt, max_tilt)
+		if to_mouse.length_squared() > 144.0:
+			# Full 360-degree mouse aiming (including straight down and straight up!)
+			return to_mouse.angle()
 	return base_angle
 
 
