@@ -202,7 +202,7 @@ frame_progress = 0.10699093
 [node name="Skull" type="AnimatedSprite2D" parent="Hearts/Life 1" unique_id=1253895922]
 position = Vector2(177.4, 62)
 sprite_frames = SubResource("SpriteFrames_ak4bo")
-animation = &"damage"
+animation = &"idle"
 
 [node name="DamageAnimation" type="AnimatedSprite2D" parent="Hearts/Life 1" unique_id=105881872]
 modulate = Color(4.8687005, 4.8687005, 4.8687005, 1)
@@ -217,7 +217,7 @@ frame_progress = 1.0
 [node name="Skull" type="AnimatedSprite2D" parent="Hearts/Life 2" unique_id=64261349]
 position = Vector2(203.4, 62)
 sprite_frames = SubResource("SpriteFrames_ak4bo")
-animation = &"damage"
+animation = &"idle"
 
 [node name="DamageAnimation" type="AnimatedSprite2D" parent="Hearts/Life 2" unique_id=718574855]
 modulate = Color(4.8687005, 4.8687005, 4.8687005, 1)
@@ -235,5 +235,35 @@ animation = &"idle"
 [node name="DamageAnimation" type="AnimatedSprite2D" parent="Hearts/Life 3" unique_id=874286656]
 modulate = Color(4.8687005, 4.8687005, 4.8687005, 1)
 position = Vector2(230.4, 62)
+scale = Vector2(0.45, 0.459)
+sprite_frames = SubResource("SpriteFrames_tbi4y")
+
+[node name="Life 4" type="Node2D" parent="Hearts" unique_id=1402198401]
+visible = false
+
+[node name="Skull" type="AnimatedSprite2D" parent="Hearts/Life 4" unique_id=1402198402]
+modulate = Color(1.08, 0.96, 0.78, 1)
+position = Vector2(257.4, 62)
+sprite_frames = SubResource("SpriteFrames_ak4bo")
+animation = &"idle"
+
+[node name="DamageAnimation" type="AnimatedSprite2D" parent="Hearts/Life 4" unique_id=1402198403]
+modulate = Color(4.8687005, 4.8687005, 4.8687005, 1)
+position = Vector2(257.4, 62)
+scale = Vector2(0.45, 0.459)
+sprite_frames = SubResource("SpriteFrames_tbi4y")
+
+[node name="Life 5" type="Node2D" parent="Hearts" unique_id=1402198404]
+visible = false
+
+[node name="Skull" type="AnimatedSprite2D" parent="Hearts/Life 5" unique_id=1402198405]
+modulate = Color(1.08, 0.96, 0.78, 1)
+position = Vector2(284.4, 62)
+sprite_frames = SubResource("SpriteFrames_ak4bo")
+animation = &"idle"
+
+[node name="DamageAnimation" type="AnimatedSprite2D" parent="Hearts/Life 5" unique_id=1402198406]
+modulate = Color(4.8687005, 4.8687005, 4.8687005, 1)
+position = Vector2(284.4, 62)
 scale = Vector2(0.45, 0.459)
 sprite_frames = SubResource("SpriteFrames_tbi4y")

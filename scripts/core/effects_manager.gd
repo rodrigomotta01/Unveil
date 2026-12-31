@@ -1,0 +1,426 @@
+extends Node
+
+## Central visual feedback, camera trauma, safe hitstop, particle bursts,
+## floating combat text, cached radial light textures, and fade transitions.
+##
+## Single-thread-only (Godot main scene tree thread).
+## Usage examples:
+##   EffectsManager.shake(0.45, 0.25)
+##   EffectsManager.hitstop(0.045, 0.08)
+##   EffectsManager.flash_screen(Color(1.0, 0.9, 0.7, 0.35), 0.16)
+##   EffectsManager.spawn_floating_text(global_position, "-2", Color.GOLD)
+##   EffectsManager.spawn_burst_particles(global_position, Color.CYAN, 14)
+##   var tex: Texture2D = EffectsManager.get_radial_light_texture(128)
+##   EffectsManager.fade_transition(func() -> void: get_tree().change_scene_to_file(path))
+
+const OVERLAY_LAYER: int = 100
+const MAX_SHAKE_OFFSET_X: float = 14.0
+const MAX_SHAKE_OFFSET_Y: float = 12.0
+const DEFAULT_TRAUMA_DECAY: float = 2.6
+const SHAKE_FREQUENCY: float = 42.0
+const FONT_CINZEL_PATH: String = "res://assets/fonts/Cinzel.ttf"
+
+var _overlay_layer: CanvasLayer = null
+var _fade_rect: ColorRect = null
+var _flash_rect: ColorRect = null
+var _flash_tween: Tween = null
+
+var _trauma: float = 0.0
+var _trauma_decay: float = DEFAULT_TRAUMA_DECAY
+var _shake_time: float = 0.0
+var _applied_shake_offset: Vector2 = Vector2.ZERO
+var _shaken_camera: Camera2D = null
+
+var _hitstop_generation: int = 0
+var _hitstop_active: bool = false
+var _is_transitioning: bool = false
+var _last_scene_instance_id: int = 0
+
+var _radial_light_cache: Dictionary = {}
+var _particle_fade_gradient: Gradient = null
+var _floating_text_font: Font = null
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_overlay()
+	_setup_shared_resources()
+	_connect_accessibility()
+
+
+func _exit_tree() -> void:
+	cancel_hitstop()
+	reset_shake()
+
+
+func _process(delta: float) -> void:
+	_check_scene_change_safety()
+	_update_camera_shake(delta)
+
+
+## Adds trauma to the active Camera2D using squared trauma (GDC "Juicing Your Cameras With Math").
+## Respects GameState.screen_shake_enabled and preserves any base camera offset (such as look-ahead).
+func shake(intensity: float, duration: float = 0.22) -> void:
+	if not GameState.screen_shake_enabled:
+		return
+	var clamped_intensity: float = maxf(intensity, 0.0)
+	if clamped_intensity <= 0.0001:
+		return
+
+	_trauma = clampf(_trauma + clamped_intensity, 0.0, 1.0)
+	var safe_duration: float = maxf(duration, 0.05)
+	_trauma_decay = clampf(_trauma / safe_duration, 0.5, 10.0)
+
+
+## Immediately clears camera trauma and restores the active camera's base offset.
+func reset_shake() -> void:
+	_restore_camera_offset()
+	_trauma = 0.0
+	_trauma_decay = DEFAULT_TRAUMA_DECAY
+
+
+## Temporarily slows Engine.time_scale using a generation counter so overlapping hits
+## or scene changes can never leave time_scale stuck below 1.0.
+func hitstop(duration: float = 0.045, time_scale: float = 0.08) -> void:
+	if duration <= 0.0:
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.paused:
+		return
+
+	_hitstop_generation += 1
+	var my_generation: int = _hitstop_generation
+	_hitstop_active = true
+	Engine.time_scale = clampf(time_scale, 0.01, 1.0)
+
+	await tree.create_timer(duration, true, false, true).timeout
+	if not is_instance_valid(self):
+		Engine.time_scale = 1.0
+		return
+	if my_generation == _hitstop_generation:
+		_hitstop_active = false
+		Engine.time_scale = 1.0
+
+
+## Immediately cancels any active hitstop and restores normal time scale.
+func cancel_hitstop() -> void:
+	_hitstop_generation += 1
+	_hitstop_active = false
+	Engine.time_scale = 1.0
+
+
+## Flashes the screen with a tinted ColorRect overlay.
+## Respects GameState.reduced_flashes (suppresses bright white flashes or cuts alpha by 75%).
+func flash_screen(color: Color, duration: float = 0.18) -> void:
+	if not is_instance_valid(_flash_rect) or duration <= 0.0:
+		return
+
+	var effective_color: Color = color
+	if GameState.reduced_flashes:
+		var luminance: float = color.r * 0.299 + color.g * 0.587 + color.b * 0.114
+		if luminance > 0.78 and color.a >= 0.35:
+			return
+		effective_color.a *= 0.25
+
+	if effective_color.a <= 0.005:
+		return
+
+	if _flash_tween != null and _flash_tween.is_running():
+		_flash_tween.kill()
+
+	_flash_rect.color = effective_color
+	_flash_rect.visible = true
+
+	_flash_tween = create_tween()
+	_flash_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_flash_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_flash_tween.tween_property(_flash_rect, "color:a", 0.0, duration)
+	_flash_tween.tween_callback(func() -> void:
+		if is_instance_valid(_flash_rect):
+			_flash_rect.visible = false
+	)
+
+
+## Spawns stylized floating combat/reward text that rises with cubic ease-out and fades away.
+func spawn_floating_text(world_pos: Vector2, text: String, color: Color = Color.WHITE, scale_mult: float = 1.0) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	var safe_scale: float = clampf(scale_mult, 0.5, 2.5)
+	var holder := Node2D.new()
+	holder.name = "FloatingText"
+	holder.global_position = world_pos + Vector2(randf_range(-8.0, 8.0), -6.0)
+	holder.z_index = 120
+	holder.scale = Vector2.ONE * safe_scale
+
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _floating_text_font != null:
+		label.add_theme_font_override("font", _floating_text_font)
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.04, 0.96))
+	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.02, 0.85))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.add_theme_constant_override("shadow_outline_size", 2)
+	label.size = Vector2(220.0, 28.0)
+	label.position = Vector2(-110.0, -14.0)
+
+	holder.add_child(label)
+	parent_node.add_child(holder)
+
+	var rise_distance: float = 34.0 * safe_scale
+	var tw: Tween = holder.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(holder, "global_position:y", holder.global_position.y - rise_distance, 0.72) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "scale", Vector2.ONE * safe_scale, 0.18) \
+		.from(Vector2.ONE * (safe_scale * 1.24)) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "modulate:a", 0.0, 0.34).set_delay(0.38) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(holder.queue_free)
+
+
+## Spawns a one-shot CPUParticles2D burst that cleans itself up automatically.
+func spawn_burst_particles(
+	world_pos: Vector2,
+	color: Color,
+	count: int = 12,
+	speed: float = 130.0,
+	gravity: float = 280.0,
+	size: float = 3.0
+) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	var particles := CPUParticles2D.new()
+	particles.name = "BurstParticles"
+	particles.global_position = world_pos
+	particles.z_index = 95
+	particles.one_shot = true
+	particles.explosiveness = 0.92
+	particles.amount = maxi(1, count)
+	particles.lifetime = 0.42
+	particles.direction = Vector2(0.0, -1.0)
+	particles.spread = 180.0
+	particles.gravity = Vector2(0.0, gravity)
+	particles.initial_velocity_min = speed * 0.45
+	particles.initial_velocity_max = speed
+	particles.scale_amount_min = maxf(0.8, size * 0.65)
+	particles.scale_amount_max = maxf(1.2, size * 1.25)
+	particles.color = color
+	particles.color_ramp = _particle_fade_gradient
+
+	parent_node.add_child(particles)
+	particles.emitting = true
+
+	particles.finished.connect(func() -> void:
+		if is_instance_valid(particles):
+			particles.queue_free()
+	, CONNECT_ONE_SHOT)
+
+	var safety_tween: Tween = particles.create_tween()
+	safety_tween.tween_interval(particles.lifetime + 0.35)
+	safety_tween.tween_callback(func() -> void:
+		if is_instance_valid(particles):
+			particles.queue_free()
+	)
+
+
+## Returns a cached smooth radial GradientTexture2D for dynamic PointLight2D nodes.
+func get_radial_light_texture(size: int = 128) -> Texture2D:
+	var clamped_size: int = clampi(size, 16, 1024)
+	if _radial_light_cache.has(clamped_size):
+		return _radial_light_cache[clamped_size] as Texture2D
+
+	var grad := Gradient.new()
+	grad.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	grad.offsets = PackedFloat32Array([0.0, 0.4, 0.78, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.65),
+		Color(1.0, 1.0, 1.0, 0.16),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+
+	var tex := GradientTexture2D.new()
+	tex.width = clamped_size
+	tex.height = clamped_size
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.gradient = grad
+
+	_radial_light_cache[clamped_size] = tex
+	return tex
+
+
+## Returns true if a fade_transition is currently executing.
+func is_transitioning() -> bool:
+	return _is_transitioning
+
+
+## Fades the screen to black, executes on_midpoint, waits one frame, and fades back in.
+## Protected against reentrancy so double-triggered portals or buttons cannot overlap.
+func fade_transition(on_midpoint: Callable, duration: float = 0.3) -> void:
+	if _is_transitioning:
+		return
+	if not is_instance_valid(_fade_rect):
+		if on_midpoint.is_valid():
+			on_midpoint.call()
+		return
+
+	_is_transitioning = true
+	cancel_hitstop()
+	reset_shake()
+
+	var half_duration: float = maxf(duration * 0.5, 0.05)
+	_fade_rect.color = Color(0.02, 0.02, 0.04, 0.0)
+	_fade_rect.visible = true
+
+	var tw_in: Tween = create_tween()
+	tw_in.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw_in.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw_in.tween_property(_fade_rect, "color:a", 1.0, half_duration)
+	await tw_in.finished
+
+	if not is_instance_valid(self):
+		return
+
+	if on_midpoint.is_valid():
+		on_midpoint.call()
+
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		await tree.process_frame
+	if not is_instance_valid(self):
+		return
+
+	var tw_out: Tween = create_tween()
+	tw_out.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw_out.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw_out.tween_property(_fade_rect, "color:a", 0.0, half_duration)
+	await tw_out.finished
+
+	if is_instance_valid(_fade_rect):
+		_fade_rect.visible = false
+	_is_transitioning = false
+
+
+func _setup_overlay() -> void:
+	_overlay_layer = CanvasLayer.new()
+	_overlay_layer.name = "EffectsOverlay"
+	_overlay_layer.layer = OVERLAY_LAYER
+	_overlay_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_overlay_layer)
+
+	_flash_rect = ColorRect.new()
+	_flash_rect.name = "FlashRect"
+	_flash_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_rect.visible = false
+	_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay_layer.add_child(_flash_rect)
+
+	_fade_rect = ColorRect.new()
+	_fade_rect.name = "FadeRect"
+	_fade_rect.color = Color(0.02, 0.02, 0.04, 0.0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_rect.visible = false
+	_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay_layer.add_child(_fade_rect)
+
+
+func _setup_shared_resources() -> void:
+	_particle_fade_gradient = Gradient.new()
+	_particle_fade_gradient.offsets = PackedFloat32Array([0.0, 0.7, 1.0])
+	_particle_fade_gradient.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.85),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	if ResourceLoader.exists(FONT_CINZEL_PATH):
+		_floating_text_font = load(FONT_CINZEL_PATH) as Font
+
+
+func _connect_accessibility() -> void:
+	if GameState.has_signal("accessibility_changed"):
+		GameState.accessibility_changed.connect(_on_accessibility_changed)
+
+
+func _on_accessibility_changed() -> void:
+	if not GameState.screen_shake_enabled:
+		reset_shake()
+
+
+func _check_scene_change_safety() -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var current: Node = tree.current_scene
+	var current_id: int = current.get_instance_id() if is_instance_valid(current) else 0
+	if current_id != _last_scene_instance_id:
+		_last_scene_instance_id = current_id
+		if _hitstop_active:
+			cancel_hitstop()
+		if _trauma > 0.0 or _applied_shake_offset != Vector2.ZERO:
+			reset_shake()
+
+
+func _update_camera_shake(delta: float) -> void:
+	if _trauma <= 0.0 and _applied_shake_offset == Vector2.ZERO:
+		return
+
+	_restore_camera_offset()
+
+	if _trauma <= 0.0 or not GameState.screen_shake_enabled:
+		_trauma = 0.0
+		return
+
+	var viewport: Viewport = get_viewport()
+	if viewport == null:
+		return
+	var cam: Camera2D = viewport.get_camera_2d()
+	if not is_instance_valid(cam):
+		_trauma = 0.0
+		return
+
+	# Use unscaled delta so camera shake stays responsive during hitstop.
+	var unscaled_delta: float = minf(delta / maxf(Engine.time_scale, 0.01), 0.05)
+	_shake_time += unscaled_delta * SHAKE_FREQUENCY
+
+	var shake_power: float = _trauma * _trauma
+	var noise_x: float = sin(_shake_time * 1.13 + 0.7) * 0.65 + cos(_shake_time * 2.71 + 1.9) * 0.35
+	var noise_y: float = cos(_shake_time * 1.47 + 2.3) * 0.65 + sin(_shake_time * 3.17 + 0.4) * 0.35
+
+	var offset_delta := Vector2(
+		noise_x * MAX_SHAKE_OFFSET_X * shake_power,
+		noise_y * MAX_SHAKE_OFFSET_Y * shake_power
+	)
+
+	cam.offset += offset_delta
+	_applied_shake_offset = offset_delta
+	_shaken_camera = cam
+
+	_trauma = maxf(0.0, _trauma - _trauma_decay * unscaled_delta)
+
+
+func _restore_camera_offset() -> void:
+	if is_instance_valid(_shaken_camera) and _applied_shake_offset != Vector2.ZERO:
+		_shaken_camera.offset -= _applied_shake_offset
+	_applied_shake_offset = Vector2.ZERO
+	_shaken_camera = null

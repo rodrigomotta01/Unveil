@@ -20,5 +20,3 @@ texture_repeat = 2
 texture = ExtResource("1_mjig1")
 region_enabled = true
 region_rect = Rect2(0, 0, 224, 64)
-
-[connection signal="body_entered" from="." to="." method="_on_body_entered"]

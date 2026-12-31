@@ -3,36 +3,36 @@
 [ext_resource type="Script" path="res://scripts/ui/victory_screen.gd" id="1_victory"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.05, 0.06, 0.12, 0.94)
+bg_color = Color(0.0509804, 0.0588235, 0.0941176, 0.95)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.9, 0.82, 0.52, 0.75)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+border_color = Color(0.933333, 0.823529, 0.52549, 0.9)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
-bg_color = Color(0.11, 0.13, 0.22, 0.95)
+bg_color = Color(0.0941176, 0.113725, 0.172549, 0.95)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.85, 0.78, 0.5, 0.65)
+border_color = Color(0.784314, 0.658824, 0.352941, 0.65)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
-bg_color = Color(0.2, 0.22, 0.34, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 0.92, 0.65, 0.95)
+bg_color = Color(0.18, 0.2, 0.3, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.933333, 0.823529, 0.52549, 0.95)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
@@ -58,7 +58,16 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.02, 0.03, 0.07, 0.78)
+color = Color(0.02, 0.025, 0.055, 0.82)
+
+[node name="CelebrationDust" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="CenterContainer" type="CenterContainer" parent="Root"]
 layout_mode = 1
@@ -69,53 +78,136 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Root/CenterContainer"]
-custom_minimum_size = Vector2(460, 0)
+custom_minimum_size = Vector2(620, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="MarginContainer" type="MarginContainer" parent="Root/CenterContainer/Panel"]
 layout_mode = 2
-theme_override_constants/margin_left = 36
-theme_override_constants/margin_top = 34
-theme_override_constants/margin_right = 36
-theme_override_constants/margin_bottom = 34
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 26
 
 [node name="VBoxContainer" type="VBoxContainer" parent="Root/CenterContainer/Panel/MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
-[node name="Title" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+[node name="HeaderRow" type="HBoxContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.91, 0.66, 1)
+theme_override_constants/separation = 18
+
+[node name="TitleCol" type="VBoxContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="Eyebrow" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/TitleCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.419608, 0.894118, 1, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "JORNADA CONCLUÍDA"
+
+[node name="Title" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/TitleCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.823529, 0.52549, 1)
 theme_override_font_sizes/font_size = 42
 text = "VITÓRIA"
-horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+[node name="Subtitle" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/TitleCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.84, 0.96, 0.95)
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.76, 0.82, 0.93, 0.95)
+theme_override_font_sizes/font_size = 15
 text = "O véu das sombras foi revelado."
+
+[node name="RankPanel" type="PanelContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow"]
+custom_minimum_size = Vector2(158, 0)
+layout_mode = 2
+
+[node name="RankVBox" type="VBoxContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/RankPanel"]
+layout_mode = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="RankCaption" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/RankPanel/RankVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.705882, 0.807843, 1)
+theme_override_font_sizes/font_size = 11
+text = "RANK FINAL"
 horizontal_alignment = 1
 
-[node name="CoinsLabel" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+[node name="RankLetter" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/RankPanel/RankVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.9, 0.72, 1)
-theme_override_font_sizes/font_size = 20
-text = "Moedas coletadas: 0"
+theme_override_colors/font_color = Color(0.933333, 0.823529, 0.52549, 1)
+theme_override_font_sizes/font_size = 54
+text = "S"
 horizontal_alignment = 1
 
-[node name="ReplayButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 48)
+[node name="RankTitle" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/RankPanel/RankVBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.929412, 0.909804, 0.862745, 1)
+theme_override_font_sizes/font_size = 12
+text = "LENDA LUNAR"
+horizontal_alignment = 1
+
+[node name="ScoreLabel" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderRow/RankPanel/RankVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.705882, 0.807843, 1)
+theme_override_font_sizes/font_size = 12
+text = "Pontuação: 0"
+horizontal_alignment = 1
+
+[node name="DividerTop" type="HSeparator" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="ResultsCard" type="PanelContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="ResultsVBox" type="VBoxContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/ResultsCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CardHeader" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/ResultsCard/ResultsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.658824, 0.352941, 1)
+theme_override_font_sizes/font_size = 13
+text = "REGISTRO DA JORNADA"
+horizontal_alignment = 1
+
+[node name="StatsGrid" type="GridContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/ResultsCard/ResultsVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="UpgradesValue" type="Label" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/ResultsCard/ResultsVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.929412, 0.909804, 0.862745, 1)
+theme_override_font_sizes/font_size = 14
+text = "Melhorias: 0/6 (Lâmina 0 • Lente 0 • Vigor 0)"
+horizontal_alignment = 1
+
+[node name="DividerBottom" type="HSeparator" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="ButtonsRow" type="HBoxContainer" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ReplayButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/ButtonsRow"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Jogar Novamente"
 
-[node name="MenuButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer"]
+[node name="MenuButton" type="Button" parent="Root/CenterContainer/Panel/MarginContainer/VBoxContainer/ButtonsRow"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")

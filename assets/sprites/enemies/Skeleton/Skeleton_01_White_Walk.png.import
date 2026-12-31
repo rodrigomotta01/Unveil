@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bx0qf6avv1pwd"
-path="res://.godot/imported/Skeleton_01_White_Walk.png-8aa3f883e2a66b416b31f87f305a02b7.ctex"
+path="res://.godot/imported/Skeleton_01_White_Walk.png-6e1b135a9236f648fd9d6fa33119c1c7.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,12 +11,13 @@ metadata={
 [deps]
 
 source_file="res://assets/sprites/enemies/Skeleton/Skeleton_01_White_Walk.png"
-dest_files=["res://.godot/imported/Skeleton_01_White_Walk.png-8aa3f883e2a66b416b31f87f305a02b7.ctex"]
+dest_files=["res://.godot/imported/Skeleton_01_White_Walk.png-6e1b135a9236f648fd9d6fa33119c1c7.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -25,6 +26,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

@@ -165,10 +165,14 @@ func _load_assets() -> void:
 
 
 func _hide_legacy_nodes() -> void:
+	layer = 12
 	if is_instance_valid(_legacy_hbox):
-		_legacy_hbox.visible = false
+		_legacy_hbox.visible = true
+	if is_instance_valid(_lifebar_sprite):
+		_lifebar_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if is_instance_valid(_hearts_root):
-		_hearts_root.visible = false
+		_hearts_root.visible = true
+		_hearts_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func _style_label(lbl: Label, font: Font, size: int, color: Color, shadow_offset: int = 2, outline_size: int = 2) -> void:
@@ -274,9 +278,10 @@ func _build_top_left_vitals() -> void:
 	cluster.offset_bottom = 108.0
 	_hud_root.add_child(cluster)
 
-	# 1. Right of portrait, top row: Ornate Health Bar (192x20)
+	# 1. Right of portrait, top row: Ornate Health Bar (hidden — using original gilded lifebar)
 	var hp_holder := Control.new()
 	hp_holder.name = "HealthBarHolder"
+	hp_holder.visible = false
 	hp_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_holder.position = Vector2(66.0, 12.0)
 	hp_holder.size = Vector2(192.0, 20.0)
@@ -331,9 +336,10 @@ func _build_top_left_vitals() -> void:
 	_hp_bar.add_theme_stylebox_override("fill", hp_fill_sb)
 	hp_cavity.add_child(_hp_bar)
 
-	# 2. Right of portrait, middle-left: Hanging Ruby Gems (3..5 dynamically)
+	# 2. Right of portrait, middle-left: Hanging Ruby Gems (hidden — using original skull hearts)
 	var gems_row := HBoxContainer.new()
 	gems_row.name = "RubyGemsRow"
+	gems_row.visible = false
 	gems_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gems_row.position = Vector2(74.0, 32.0)
 	gems_row.add_theme_constant_override("separation", 3)
@@ -353,11 +359,12 @@ func _build_top_left_vitals() -> void:
 		gems_row.add_child(gem)
 		_gem_nodes.append(gem)
 
-	# 3. Right of portrait, lower row: Lantern Energy Bar (icon + 156x16 frame + EXTINTA label)
+	# 3. Right of original gilded portrait, below skull sockets: Lantern Energy Bar
+	var base_off: Vector2 = self.offset
 	var lantern_row := HBoxContainer.new()
 	lantern_row.name = "LanternRow"
 	lantern_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lantern_row.position = Vector2(72.0, 58.0)
+	lantern_row.position = Vector2(base_off.x + 96.0 - 20.0, base_off.y + 88.0 - 18.0)
 	lantern_row.add_theme_constant_override("separation", 5)
 	cluster.add_child(lantern_row)
 
@@ -415,9 +422,10 @@ func _build_top_left_vitals() -> void:
 	_style_label(_battery_extinct_label, _font_pixel, 11, COLOR_CRIMSON_BRIGHT, 1, 2)
 	lantern_row.add_child(_battery_extinct_label)
 
-	# 4. Left: Circular Portrait Medallion (72x72) drawn on top of bar clasp
+	# 4. Left: Circular Portrait Medallion (hidden — using original gilded lifebar portrait)
 	var portrait_holder := Control.new()
 	portrait_holder.name = "PortraitMedallion"
+	portrait_holder.visible = false
 	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_holder.position = Vector2(0.0, 0.0)
 	portrait_holder.size = Vector2(72.0, 72.0)

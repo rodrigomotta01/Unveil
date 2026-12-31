@@ -4,18 +4,42 @@ class_name FlashlightDummy
 signal target_entered(target: Node2D)
 signal target_exited(target: Node2D)
 signal flashlight_toggled(is_on: bool)
+signal battery_changed(current: float, max_val: float, overheated: bool)
 
 const CONE_TEX_SIZE: int = 128
+
+const BATTERY_DRAIN_RATE: float = 18.0
+const BATTERY_RECHARGE_RATE: float = 34.0
+const BATTERY_RECHARGE_DELAY: float = 0.35
+const OVERHEAT_RECOVERY_RATIO: float = 0.30
+const LOW_BATTERY_THRESHOLD: float = 0.25
+const LOS_SAMPLE_OFFSETS: Array[Vector2] = [
+	Vector2.ZERO,
+	Vector2(0.0, -14.0),
+	Vector2(0.0, 10.0),
+]
 
 static var _cone_texture_cache: Dictionary = {}
 
 @export var enabled: bool = false:
 	set(value):
+		if value and _overheated:
+			return
 		if enabled == value:
 			return
 		enabled = value
+		if not enabled:
+			_recharge_delay_timer = BATTERY_RECHARGE_DELAY
+		else:
+			_recharge_delay_timer = 0.0
 		_update_enabled()
-		flashlight_toggled.emit(value)
+		flashlight_toggled.emit(enabled)
+
+@export_range(0.5, 10.0, 0.1) var light_energy: float = 3.0:
+	set(value):
+		light_energy = value
+		if is_instance_valid(_light) and not _is_low_battery_flickering():
+			_light.energy = light_energy
 
 @export_range(50.0, 2500.0, 10.0) var beam_length: float = 250.0:
 	set(value):
@@ -45,7 +69,7 @@ static var _cone_texture_cache: Dictionary = {}
 		if is_instance_valid(_beam_area):
 			_beam_area.collision_mask = target_collision_mask
 
-# Camada 1 = paredes/tiles sólidos que bloqueiam o feixe de luz.
+# Camada 1 = paredes/tiles solidos que bloqueiam o feixe de luz.
 @export var occluder_collision_mask: int = 1
 
 @export var target_group: StringName = &"light_target"
@@ -59,24 +83,157 @@ static var _cone_texture_cache: Dictionary = {}
 @onready var _beam_area: Area2D = $BeamArea
 @onready var _beam_collision: CollisionPolygon2D = $BeamArea/BeamCollision
 
+# Propriedades de compatibilidade e leitura
+var is_active: bool:
+	get:
+		return enabled
+
+var is_on: bool:
+	get:
+		return enabled
+
+var battery: float = 100.0
+var overheated: bool:
+	get:
+		return _overheated
+
+var _battery_max: float = 100.0
+var _overheated: bool = false
+var _recharge_delay_timer: float = 0.0
+var _flicker_time: float = 0.0
 var _prev_overlapping: Dictionary = {}
 
 
 func _ready() -> void:
-	_beam_area.monitoring = true
+	_battery_max = GameState.get_lantern_battery_max()
+	battery = _battery_max
+
+	if GameState.has_signal("upgrades_changed") and not GameState.upgrades_changed.is_connected(_on_upgrades_changed):
+		GameState.upgrades_changed.connect(_on_upgrades_changed)
+
+	_beam_area.monitoring = enabled
 	_beam_area.monitorable = false
 	_beam_area.collision_layer = 0
 	_beam_area.collision_mask = target_collision_mask
+
+	if is_instance_valid(_light):
+		_light.energy = light_energy
 
 	_update_light_texture()
 	_update_light_texture_scale()
 	_update_beam_geometry()
 	_update_enabled()
+	set_process(true)
+	battery_changed.emit(battery, _battery_max, _overheated)
 
 
-func _process(_delta: float) -> void:
+func _exit_tree() -> void:
+	if GameState.has_signal("upgrades_changed") and GameState.upgrades_changed.is_connected(_on_upgrades_changed):
+		GameState.upgrades_changed.disconnect(_on_upgrades_changed)
+
+
+func _on_upgrades_changed() -> void:
+	var new_max: float = GameState.get_lantern_battery_max()
+	if new_max > _battery_max:
+		battery = minf(new_max, battery + (new_max - _battery_max))
+	_battery_max = new_max
+	battery = clampf(battery, 0.0, _battery_max)
+	battery_changed.emit(battery, _battery_max, _overheated)
+
+
+func _process(delta: float) -> void:
+	_update_battery(delta)
+
+	if not enabled:
+		return
+
 	_aim_to_mouse()
 	_emit_overlap_signals()
+	_update_low_battery_flicker(delta)
+
+
+func _update_battery(delta: float) -> void:
+	var prev_battery: float = battery
+	var prev_overheated: bool = _overheated
+
+	if enabled:
+		battery = maxf(0.0, battery - BATTERY_DRAIN_RATE * delta)
+		if battery <= 0.0:
+			_trigger_overheat()
+	else:
+		if _recharge_delay_timer > 0.0:
+			_recharge_delay_timer = maxf(0.0, _recharge_delay_timer - delta)
+		elif battery < _battery_max:
+			battery = minf(_battery_max, battery + BATTERY_RECHARGE_RATE * delta)
+
+		if _overheated and get_battery_ratio() >= OVERHEAT_RECOVERY_RATIO:
+			_overheated = false
+
+	if absf(battery - prev_battery) >= 0.01 or _overheated != prev_overheated:
+		battery_changed.emit(battery, _battery_max, _overheated)
+
+
+func _trigger_overheat() -> void:
+	battery = 0.0
+	_overheated = true
+	enabled = false
+	AudioManager.play_sfx("overheat")
+	EffectsManager.spawn_floating_text(
+		global_position + Vector2(0.0, -34.0),
+		"SOBREAQUECEU!",
+		Color(1.0, 0.5, 0.3),
+		0.95
+	)
+	EffectsManager.spawn_burst_particles(
+		global_position,
+		Color(1.0, 0.55, 0.28),
+		9,
+		95.0,
+		70.0,
+		2.5
+	)
+
+
+func _is_low_battery_flickering() -> bool:
+	return enabled and get_battery_ratio() < LOW_BATTERY_THRESHOLD
+
+
+func _update_low_battery_flicker(delta: float) -> void:
+	if not is_instance_valid(_light):
+		return
+	var ratio: float = get_battery_ratio()
+	if ratio < LOW_BATTERY_THRESHOLD:
+		_flicker_time += delta
+		var urgency: float = 1.0 - (ratio / LOW_BATTERY_THRESHOLD)
+		var wave: float = 0.5 + 0.5 * sin(_flicker_time * 38.0) * cos(_flicker_time * 23.0)
+		var min_factor: float = lerpf(0.74, 0.35, urgency)
+		_light.energy = light_energy * lerpf(min_factor, 1.05, wave)
+	else:
+		_flicker_time = 0.0
+		_light.energy = light_energy
+
+
+func get_battery_ratio() -> float:
+	return clampf(battery / maxf(_battery_max, 0.001), 0.0, 1.0)
+
+
+func is_overheated() -> bool:
+	return _overheated
+
+
+func get_drain_multiplier() -> float:
+	return GameState.get_lantern_drain_multiplier()
+
+
+func reset_battery() -> void:
+	_battery_max = GameState.get_lantern_battery_max()
+	battery = _battery_max
+	_overheated = false
+	_recharge_delay_timer = 0.0
+	_flicker_time = 0.0
+	if is_instance_valid(_light):
+		_light.energy = light_energy
+	battery_changed.emit(battery, _battery_max, _overheated)
 
 
 func _draw() -> void:
@@ -105,8 +262,9 @@ func _update_enabled() -> void:
 	if not is_inside_tree():
 		return
 	_light.visible = enabled
-	_beam_area.monitoring = enabled
-	set_process(enabled)
+	if enabled:
+		_light.energy = light_energy
+	_beam_area.set_deferred("monitoring", enabled)
 	if not enabled and not _prev_overlapping.is_empty():
 		for body in _prev_overlapping.keys():
 			if is_instance_valid(body):
@@ -138,7 +296,7 @@ func _update_light_texture_scale() -> void:
 	if not is_inside_tree():
 		return
 
-	# A textura é CONE_TEX_SIZE x CONE_TEX_SIZE com origem no centro (raio útil = metade).
+	# A textura e CONE_TEX_SIZE x CONE_TEX_SIZE com origem no centro (raio util = metade).
 	_light.texture_scale = beam_length / (float(CONE_TEX_SIZE) * 0.5)
 
 
@@ -200,20 +358,24 @@ func _has_line_of_sight(target: Node2D) -> bool:
 		return true
 
 	var space := get_world_2d().direct_space_state
-	var params := PhysicsRayQueryParameters2D.create(global_position, target.global_position)
 	var excluded: Array[RID] = []
-	if _beam_area:
+	if is_instance_valid(_beam_area):
 		excluded.append(_beam_area.get_rid())
 	if target is CollisionObject2D:
 		excluded.append((target as CollisionObject2D).get_rid())
 	var parent_node := get_parent()
 	if parent_node is CollisionObject2D:
 		excluded.append((parent_node as CollisionObject2D).get_rid())
-	params.exclude = excluded
-	params.collision_mask = occluder_collision_mask
 
-	var hit := space.intersect_ray(params)
-	return hit.is_empty()
+	for offset: Vector2 in LOS_SAMPLE_OFFSETS:
+		var params := PhysicsRayQueryParameters2D.create(global_position, target.global_position + offset)
+		params.exclude = excluded
+		params.collision_mask = occluder_collision_mask
+		var hit := space.intersect_ray(params)
+		if hit.is_empty():
+			return true
+
+	return false
 
 
 func _generate_cone_texture(w: int, h: int) -> Texture2D:
@@ -253,7 +415,10 @@ func _generate_cone_texture(w: int, h: int) -> Texture2D:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("Flashlight"):
 		var parent_node := get_parent()
-		if parent_node and parent_node.get("is_dead") == true:
+		if parent_node and (parent_node.get("is_dead") == true or parent_node.get("is_praying") == true):
+			return
+		if not enabled and _overheated:
+			AudioManager.play_sfx("overheat", -7.0, 0.06)
 			return
 		enabled = not enabled
 		AudioManager.play_sfx("flashlight_toggle", -4.0)

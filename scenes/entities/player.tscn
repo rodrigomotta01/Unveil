@@ -260,7 +260,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_ke2ow")
 }],
-"loop": true,
+"loop": false,
 "name": &"Jumping",
 "speed": 10.0
 }, {
@@ -396,12 +396,12 @@ texture = SubResource("GradientTexture2D_tuyoq")
 texture_scale = 1.5
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=522442519]
-position = Vector2(188.00002, -146)
+position = Vector2(95, -115)
 zoom = Vector2(1.1, 1.1)
 limit_top = 0
 limit_smoothed = true
 position_smoothing_enabled = true
-position_smoothing_speed = 4.0
+position_smoothing_speed = 4.5
 
 [node name="FlashlightDummy" parent="." unique_id=1374049123 instance=ExtResource("7_fjrip")]
 position = Vector2(25, -4)

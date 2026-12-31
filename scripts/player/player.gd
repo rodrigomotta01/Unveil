@@ -8,16 +8,26 @@ signal died
 @onready var gpu_particles_2d: GPUParticles2D = $GPUParticles2D
 @onready var point_light_2d: PointLight2D = $GPUParticles2D/PointLight2D
 @onready var collision_ataque: CollisionShape2D = $AreaAtaque/CollisionAtaque
+@onready var area_ataque: Area2D = $AreaAtaque
+@onready var camera: Camera2D = $Camera2D
+@onready var flashlight: Node2D = $FlashlightDummy
 
-var hearts_list: Array[Node] = []
-var lifebar: AnimatedSprite2D = null
-
-var is_attacking: bool = false
-const MAX_HEALTH: int = 3
-var health: int = MAX_HEALTH
-var is_dead: bool = false
+# --- MOVIMENTO & FISICA DE PLATAFORMA ---
 const SPEED: float = 400.0
+const GROUND_ACCEL: float = 2600.0
+const AIR_ACCEL: float = 1900.0
+const GROUND_DECEL: float = 2800.0
+const AIR_DECEL: float = 900.0
+
 const JUMP_VELOCITY: float = -400.0
+const VARIABLE_JUMP_CUT_THRESHOLD: float = -120.0
+const VARIABLE_JUMP_CUT_MULT: float = 0.55
+const APEX_VELOCITY_THRESHOLD: float = 75.0
+const APEX_GRAVITY_MULT: float = 0.78
+const APEX_AIR_CONTROL_MULT: float = 1.12
+const FALL_GRAVITY_MULT: float = 1.18
+const MAX_FALL_SPEED: float = 760.0
+
 const COYOTE_TIME: float = 0.12
 const JUMP_BUFFER_TIME: float = 0.12
 
@@ -25,10 +35,7 @@ const JUMP_BUFFER_TIME: float = 0.12
 const DASH_SPEED: float = 720.0
 const DASH_DURATION: float = 0.14
 const DASH_COOLDOWN: float = 0.65
-
-# --- HITSTOP ---
-const HITSTOP_TIME_SCALE: float = 0.08
-const HITSTOP_DURATION: float = 0.04
+const DASH_AFTERIMAGE_INTERVAL: float = 0.032
 
 # --- KNOCKBACK ---
 const KNOCKBACK_H: float = 300.0
@@ -36,122 +43,303 @@ const KNOCKBACK_V: float = -400.0
 const KNOCKBACK_V_SIDE: float = -200.0
 const KNOCKBACK_DURATION: float = 0.22
 const KNOCKBACK_FRICTION: float = 800.0
+const SHIELD_RECOIL_SPEED: float = 170.0
 
+# --- CAMERA & GAME FEEL ---
+const CAMERA_LOOK_AHEAD_X: float = 95.0
+const CAMERA_MOUSE_BIAS_MAX: float = 42.0
+const CAMERA_BASE_Y: float = -115.0
+const CAMERA_LOOK_SMOOTH: float = 4.5
+const FLASHLIGHT_OFFSET_X: float = 25.0
+const FOOTSTEP_INTERVAL: float = 0.26
+const FEET_PARTICLE_OFFSET: Vector2 = Vector2(0.0, 44.0)
+
+const MAX_HEALTH: int = 3
+
+var hearts_list: Array[Node] = []
+var lifebar: AnimatedSprite2D = null
+
+var max_health: int = MAX_HEALTH
+var health: int = MAX_HEALTH
+var dash_cooldown: float = DASH_COOLDOWN
+
+var is_attacking: bool = false
+var is_dead: bool = false
 var was_on_floor: bool = true
 var is_praying: bool = false
 var invencivel: bool = false
 var moedas: int = 0
+
+var _sprite_base_scale: Vector2 = Vector2(1.75, 1.75)
+var _squash_tween: Tween = null
+var _was_grounded_physics: bool = true
+var _prev_velocity_y: float = 0.0
 
 var _knockback_timer: float = 0.0
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 var _dash_timer: float = 0.0
 var _dash_cooldown_timer: float = 0.0
+var _dash_afterimage_timer: float = 0.0
 var _dash_direction: float = 1.0
 var _facing_direction: float = 1.0
-var _is_hitstopping: bool = false
+var _footstep_timer: float = 0.0
+
+var _damage_seq: int = 0
+var _hit_this_swing: Dictionary = {}
+var _shown_shield_hint: bool = false
+
+# Cache para throttle do HUD sem gerar spam de sinal
+var _last_hud_health: int = -1
+var _last_hud_max_health: int = -1
+var _last_hud_dash_ratio: float = -1.0
+var _last_hud_battery_ratio: float = -1.0
+var _last_hud_overheated: bool = false
 
 
 func _ready() -> void:
+	if is_instance_valid(animated_sprite_2d):
+		_sprite_base_scale = animated_sprite_2d.scale
+
 	moedas = GameState.coins
+	max_health = GameState.get_player_max_health()
+	health = max_health
+	dash_cooldown = GameState.get_dash_cooldown()
+
 	var hearts_node := get_tree().get_first_node_in_group("hearts")
 	if is_instance_valid(hearts_node):
 		hearts_list = hearts_node.get_children()
 	lifebar = get_tree().get_first_node_in_group("lifebar") as AnimatedSprite2D
+
+	if GameState.has_signal("upgrades_changed") and not GameState.upgrades_changed.is_connected(_on_upgrades_changed):
+		GameState.upgrades_changed.connect(_on_upgrades_changed)
+	if GameState.has_signal("coins_changed") and not GameState.coins_changed.is_connected(_on_coins_changed):
+		GameState.coins_changed.connect(_on_coins_changed)
+
+	_update_health_ui_full()
+	_emit_hud_if_needed(true)
+
+
+func _exit_tree() -> void:
+	if GameState.has_signal("upgrades_changed") and GameState.upgrades_changed.is_connected(_on_upgrades_changed):
+		GameState.upgrades_changed.disconnect(_on_upgrades_changed)
+	if GameState.has_signal("coins_changed") and GameState.coins_changed.is_connected(_on_coins_changed):
+		GameState.coins_changed.disconnect(_on_coins_changed)
+
+
+func _on_coins_changed(total: int) -> void:
+	moedas = total
+
+
+func _on_upgrades_changed() -> void:
+	var new_max: int = GameState.get_player_max_health()
+	if new_max > max_health:
+		var gained: int = new_max - max_health
+		max_health = new_max
+		if not is_dead:
+			health = mini(max_health, health + gained)
+	else:
+		max_health = new_max
+		health = mini(health, max_health)
+
+	dash_cooldown = GameState.get_dash_cooldown()
+	_sync_legacy_lifebar()
+	_emit_hud_if_needed(true)
 
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		velocity = Vector2.ZERO
 		move_and_slide()
+		_emit_hud_if_needed(false)
 		return
 
 	if _dash_cooldown_timer > 0.0:
 		_dash_cooldown_timer = maxf(0.0, _dash_cooldown_timer - delta)
 
-	# --- CONTROLE DE FRAMES DE COLISÃO EM SEGUNDO PLANO ---
+	# --- CONTROLE DE FRAMES DE COLISAO EM SEGUNDO PLANO ---
 	if is_attacking and animated_sprite_2d.animation == "Attack":
 		collision_ataque.disabled = not (animated_sprite_2d.frame in [5, 6, 7])
 	elif collision_ataque:
 		collision_ataque.disabled = true
 
 	if is_praying:
+		if is_attacking:
+			is_attacking = false
+			_hit_this_swing.clear()
+		if is_instance_valid(animated_sprite_2d) and animated_sprite_2d.speed_scale != 1.0:
+			animated_sprite_2d.speed_scale = 1.0
+		if is_instance_valid(collision_ataque):
+			collision_ataque.disabled = true
 		velocity = Vector2.ZERO
 		move_and_slide()
+		_emit_hud_if_needed(false)
 		return
 
-	# --- COYOTE TIME & JUMP BUFFER ---
-	if is_on_floor():
-		if not was_on_floor and velocity.y >= 0.0:
-			AudioManager.play_sfx("land", -6.0)
+	# --- DETECCAO DE ATERRISSAGEM & COYOTE TIME ---
+	var on_floor_now: bool = is_on_floor()
+	if on_floor_now:
+		if not _was_grounded_physics and _prev_velocity_y >= 0.0:
+			_on_landed(_prev_velocity_y)
 		_coyote_timer = COYOTE_TIME
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+	_was_grounded_physics = on_floor_now
 
+	# --- JUMP BUFFER ---
 	if Input.is_action_just_pressed("ui_accept"):
 		_jump_buffer_timer = JUMP_BUFFER_TIME
 	else:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 
+	# --- VARIABLE JUMP HEIGHT ---
+	if Input.is_action_just_released("ui_accept") and velocity.y < VARIABLE_JUMP_CUT_THRESHOLD and _dash_timer <= 0.0 and _knockback_timer <= 0.0:
+		velocity.y *= VARIABLE_JUMP_CUT_MULT
+
 	# --- DASH ---
 	if _dash_timer > 0.0:
-		_dash_timer -= delta
+		_dash_timer = maxf(0.0, _dash_timer - delta)
+		_dash_afterimage_timer -= delta
+		if _dash_afterimage_timer <= 0.0:
+			_dash_afterimage_timer = DASH_AFTERIMAGE_INTERVAL
+			_spawn_dash_afterimage()
 		velocity.x = _dash_direction * DASH_SPEED
 		velocity.y = 0.0
+		_prev_velocity_y = 0.0
 		move_and_slide()
 		_update_animations()
 		_handle_platform_collisions()
+		_emit_hud_if_needed(false)
 		return
 
-	# --- GRAVIDADE ---
-	if not is_on_floor():
-		velocity += get_gravity() * delta
+	# --- GRAVIDADE COM APEX HANG-TIME E QUEDA AGIL ---
+	var in_apex: bool = not on_floor_now and absf(velocity.y) < APEX_VELOCITY_THRESHOLD
+	if not on_floor_now:
+		var grav_mult: float = 1.0
+		if in_apex:
+			grav_mult = APEX_GRAVITY_MULT
+		elif velocity.y > 0.0:
+			grav_mult = FALL_GRAVITY_MULT
+		velocity += get_gravity() * grav_mult * delta
+		velocity.y = minf(velocity.y, MAX_FALL_SPEED)
 
-	# --- TIMERS / KNOCKBACK & MOVIMENTAÇÃO ---
+	# --- KNOCKBACK & MOVIMENTACAO ---
 	if _knockback_timer > 0.0:
-		_knockback_timer -= delta
+		_knockback_timer = maxf(0.0, _knockback_timer - delta)
 		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_FRICTION * delta)
 	else:
 		# Pulo com Coyote Time + Jump Buffering + Drop de plataforma one-way
 		if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
 			_jump_buffer_timer = 0.0
 			_coyote_timer = 0.0
-			if is_on_floor() and Input.is_action_pressed("Down"):
-				position.y += 1
+			if on_floor_now and Input.is_action_pressed("Down"):
+				position.y += 1.0
 			else:
 				velocity.y = JUMP_VELOCITY
 				AudioManager.play_sfx("jump", -2.0)
+				_play_squash_stretch(Vector2(0.84, 1.18), 0.18)
+				_spawn_foot_dust(6, 75.0, 2.4)
 
-		# Movimentação Horizontal (Livre para andar e virar enquanto ataca!)
-		var direction := Input.get_axis("Left", "Right")
+		# Movimentacao Horizontal com aceleracao/desaceleracao suave por delta
+		var direction: float = Input.get_axis("Left", "Right")
 		if direction != 0.0:
 			_facing_direction = signf(direction)
-			velocity.x = direction * SPEED
 			animated_sprite_2d.flip_h = direction < 0.0
-			$AreaAtaque.scale.x = -1 if direction < 0.0 else 1
+			area_ataque.scale.x = -1.0 if direction < 0.0 else 1.0
+			var accel: float = GROUND_ACCEL if on_floor_now else (AIR_ACCEL * (APEX_AIR_CONTROL_MULT if in_apex else 1.0))
+			velocity.x = move_toward(velocity.x, direction * SPEED, accel * delta)
 		else:
-			velocity.x = move_toward(velocity.x, 0.0, SPEED)
+			var decel: float = GROUND_DECEL if on_floor_now else AIR_DECEL
+			velocity.x = move_toward(velocity.x, 0.0, decel * delta)
 
-		# Ativação de Dash (Shift)
+		# Passos e poeira sutil ao correr no chao
+		if on_floor_now and direction != 0.0 and absf(velocity.x) > 100.0:
+			_footstep_timer -= delta
+			if _footstep_timer <= 0.0:
+				_footstep_timer = FOOTSTEP_INTERVAL
+				AudioManager.play_sfx("footstep", -11.0, 0.12)
+				_spawn_foot_dust(3, 45.0, 1.8)
+		else:
+			_footstep_timer = minf(_footstep_timer, 0.07)
+
+		# Ativacao de Dash (Shift)
 		if Input.is_action_just_pressed("Dash") and _dash_cooldown_timer <= 0.0:
 			_start_dash(direction)
 
+	_prev_velocity_y = velocity.y
 	move_and_slide()
 	_update_animations()
 	_handle_platform_collisions()
+	_emit_hud_if_needed(false)
+
+
+func _on_landed(impact_speed_y: float) -> void:
+	var vol_offset: float = -8.0 if impact_speed_y < 240.0 else -5.0
+	AudioManager.play_sfx("land", vol_offset)
+	var heavy_factor: float = clampf((impact_speed_y - 200.0) / 500.0, 0.0, 1.0)
+	var land_squash := Vector2(
+		lerpf(1.16, 1.26, heavy_factor),
+		lerpf(0.86, 0.76, heavy_factor)
+	)
+	_play_squash_stretch(land_squash, 0.16)
+	var dust_count: int = 6 + int(round(heavy_factor * 5.0))
+	_spawn_foot_dust(dust_count, lerpf(65.0, 110.0, heavy_factor), 2.5)
+
+
+func _play_squash_stretch(mult: Vector2, duration: float = 0.16) -> void:
+	if not is_instance_valid(animated_sprite_2d):
+		return
+	if _squash_tween != null and _squash_tween.is_running():
+		_squash_tween.kill()
+	animated_sprite_2d.scale = Vector2(
+		_sprite_base_scale.x * mult.x,
+		_sprite_base_scale.y * mult.y
+	)
+	_squash_tween = create_tween()
+	_squash_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_property(animated_sprite_2d, "scale", _sprite_base_scale, duration)
+
+
+func _spawn_foot_dust(count: int, speed: float, size: float) -> void:
+	EffectsManager.spawn_burst_particles(
+		global_position + FEET_PARTICLE_OFFSET,
+		Color(0.76, 0.80, 0.88, 0.65),
+		count,
+		speed,
+		90.0,
+		size
+	)
 
 
 func _start_dash(input_direction: float) -> void:
 	_dash_direction = signf(input_direction) if input_direction != 0.0 else _facing_direction
+	_facing_direction = _dash_direction
+	animated_sprite_2d.flip_h = _facing_direction < 0.0
+	area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
+
 	_dash_timer = DASH_DURATION
-	_dash_cooldown_timer = DASH_COOLDOWN
+	_dash_cooldown_timer = dash_cooldown
+	_dash_afterimage_timer = DASH_AFTERIMAGE_INTERVAL
 	velocity = Vector2(_dash_direction * DASH_SPEED, 0.0)
 	AudioManager.play_sfx("dash", -2.0)
+	_play_squash_stretch(Vector2(1.26, 0.78), 0.16)
 	_spawn_dash_afterimage()
+	EffectsManager.spawn_burst_particles(
+		global_position + Vector2(-_dash_direction * 14.0, 20.0),
+		Color(0.62, 0.88, 1.0, 0.85),
+		8,
+		110.0,
+		40.0,
+		2.6
+	)
+	_emit_hud_if_needed(true)
 
 
 func _spawn_dash_afterimage() -> void:
 	if not is_instance_valid(animated_sprite_2d) or animated_sprite_2d.sprite_frames == null:
+		return
+	var tree := get_tree()
+	if tree == null or not is_instance_valid(tree.current_scene):
 		return
 	var tex := animated_sprite_2d.sprite_frames.get_frame_texture(
 		animated_sprite_2d.animation,
@@ -164,9 +352,11 @@ func _spawn_dash_afterimage() -> void:
 	ghost.flip_h = animated_sprite_2d.flip_h
 	ghost.global_position = animated_sprite_2d.global_position
 	ghost.scale = animated_sprite_2d.global_scale
-	ghost.modulate = Color(0.7, 0.9, 1.0, 0.65)
-	get_tree().current_scene.add_child(ghost)
+	ghost.z_index = z_index - 1
+	ghost.modulate = Color(0.65, 0.88, 1.0, 0.62)
+	tree.current_scene.add_child(ghost)
 	var tween := ghost.create_tween()
+	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(ghost, "modulate:a", 0.0, 0.22)
 	tween.tween_callback(ghost.queue_free)
 
@@ -174,6 +364,8 @@ func _spawn_dash_afterimage() -> void:
 func _update_animations() -> void:
 	if is_attacking:
 		return
+	if animated_sprite_2d.speed_scale != 1.0:
+		animated_sprite_2d.speed_scale = 1.0
 	if not is_on_floor():
 		if was_on_floor:
 			animated_sprite_2d.play("Jumping")
@@ -182,7 +374,7 @@ func _update_animations() -> void:
 	else:
 		was_on_floor = true
 		var direction := Input.get_axis("Left", "Right")
-		if direction != 0.0:
+		if direction != 0.0 and absf(velocity.x) > 15.0:
 			animated_sprite_2d.play("Running")
 			animated_sprite_2d.offset.y = 2
 		else:
@@ -198,7 +390,8 @@ func _handle_platform_collisions() -> void:
 			collider.has_collided_with(collision, self)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# Sombra projetada no chao
 	if ray.is_colliding():
 		var hit := ray.get_collision_point()
 		var normal := ray.get_collision_normal()
@@ -212,6 +405,20 @@ func _process(_delta: float) -> void:
 	else:
 		shadow.visible = false
 
+	# Flip suave da lanterna conforme direcao do personagem
+	if is_instance_valid(flashlight):
+		var target_lantern_x: float = FLASHLIGHT_OFFSET_X * _facing_direction
+		flashlight.position.x = lerpf(flashlight.position.x, target_lantern_x, clampf(16.0 * delta, 0.0, 1.0))
+
+	# Camera com Look-Ahead suave (preserva camera.offset usado pelo EffectsManager.shake)
+	if is_instance_valid(camera):
+		var mouse_dx: float = get_global_mouse_position().x - global_position.x
+		var mouse_look_offset: float = clampf(mouse_dx * 0.12, -CAMERA_MOUSE_BIAS_MAX, CAMERA_MOUSE_BIAS_MAX)
+		var target_cam_x: float = _facing_direction * CAMERA_LOOK_AHEAD_X + mouse_look_offset
+		var smooth_t: float = clampf(CAMERA_LOOK_SMOOTH * delta, 0.0, 1.0)
+		camera.position.x = lerpf(camera.position.x, target_cam_x, smooth_t)
+		camera.position.y = lerpf(camera.position.y, CAMERA_BASE_Y, smooth_t)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("Attack") and not is_attacking and not is_dead and not is_praying:
@@ -220,38 +427,54 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func ataque_player() -> void:
 	is_attacking = true
+	_hit_this_swing.clear()
 	AudioManager.play_sfx("attack", -2.0)
+	animated_sprite_2d.speed_scale = GameState.get_attack_speed_scale()
 	animated_sprite_2d.play("Attack")
 	animated_sprite_2d.offset.y = 0
+	_play_squash_stretch(Vector2(1.14, 0.90), 0.13)
 
 
 func damage(damage_source_position: Vector2 = Vector2.ZERO) -> void:
-	if is_dead or health <= 0 or invencivel or _dash_timer > 0.0:
+	if is_dead or health <= 0 or invencivel or is_praying or _dash_timer > 0.0:
 		return
 
 	invencivel = true
-	health -= 1
+	health = maxi(0, health - 1)
+	_damage_seq += 1
+	var my_seq: int = _damage_seq
+
+	GameState.reset_combo()
 	AudioManager.play_sfx("player_hurt")
+	EffectsManager.shake(0.42, 0.25)
+	EffectsManager.flash_screen(Color(0.85, 0.1, 0.12, 0.32), 0.22)
+	EffectsManager.hitstop(0.055, 0.06)
+	_play_squash_stretch(Vector2(0.86, 1.16), 0.16)
 
 	# --- Knockback ---
 	if damage_source_position != Vector2.ZERO:
 		var dir := global_position - damage_source_position
-		if abs(dir.y) > abs(dir.x):
+		if absf(dir.y) > absf(dir.x):
 			velocity.x = 0.0
 			velocity.y = KNOCKBACK_V
 		else:
-			velocity.x = sign(dir.x) * KNOCKBACK_H
+			var push_x: float = signf(dir.x)
+			if push_x == 0.0:
+				push_x = -_facing_direction
+			velocity.x = push_x * KNOCKBACK_H
 			velocity.y = KNOCKBACK_V_SIDE
 		_knockback_timer = KNOCKBACK_DURATION
 
-	# Efeito piscar
-	var tween := get_tree().create_tween()
+	# Efeito piscar (vinculado a este no para nao vazar na troca de cena)
+	var tween := create_tween()
 	tween.tween_method(SetShader_BlinkIntensity, 1.0, 0.0, 0.4)
 
-	# Efeito partículas
-	gpu_particles_2d.restart()
-	gpu_particles_2d.emitting = true
-	point_light_2d.enabled = true
+	# Efeito particulas
+	if is_instance_valid(gpu_particles_2d):
+		gpu_particles_2d.restart()
+		gpu_particles_2d.emitting = true
+	if is_instance_valid(point_light_2d):
+		point_light_2d.enabled = true
 
 	if health >= 0 and health < hearts_list.size():
 		var life := hearts_list[health]
@@ -262,44 +485,85 @@ func damage(damage_source_position: Vector2 = Vector2.ZERO) -> void:
 			var damage_anim := life.get_node_or_null("DamageAnimation")
 			if damage_anim and damage_anim is AnimatedSprite2D:
 				damage_anim.play("default")
-	if is_instance_valid(lifebar):
-		lifebar.frame = MAX_HEALTH - health
+	_sync_legacy_lifebar()
+	_emit_hud_if_needed(true)
 
 	if health <= 0 and not is_dead:
 		is_dead = true
+		animated_sprite_2d.speed_scale = 1.0
+		collision_ataque.set_deferred("disabled", true)
 		emit_signal("died")
 
-	# Efeito luz final
-	await get_tree().create_timer(gpu_particles_2d.lifetime).timeout
-	point_light_2d.enabled = false
+	# Efeito luz final protegido contra troca de cena, respawn ou morte
+	var tree := get_tree()
+	if tree == null:
+		return
+	var light_wait: float = gpu_particles_2d.lifetime if is_instance_valid(gpu_particles_2d) else 0.5
+	await tree.create_timer(light_wait).timeout
+	if not is_inside_tree() or not is_instance_valid(self):
+		return
+	if my_seq == _damage_seq and is_instance_valid(point_light_2d):
+		point_light_2d.enabled = false
 
-	await get_tree().create_timer(0.3).timeout
-	invencivel = false
+	tree = get_tree()
+	if tree == null:
+		return
+	await tree.create_timer(0.3).timeout
+	if not is_inside_tree() or not is_instance_valid(self):
+		return
+	if my_seq == _damage_seq and not is_dead:
+		invencivel = false
 
 
-func respawn_at(new_global_position: Vector2) -> void:
+func respawn_at(new_global_position: Vector2, restore_health: bool = true) -> void:
 	global_position = new_global_position
 	velocity = Vector2.ZERO
+	_prev_velocity_y = 0.0
 	_knockback_timer = 0.0
 	_dash_timer = 0.0
 	_dash_cooldown_timer = 0.0
+	_dash_afterimage_timer = 0.0
 	_coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
-	invencivel = false
 	is_attacking = false
 	is_praying = false
-	reset_health()
+	_hit_this_swing.clear()
+	if is_instance_valid(animated_sprite_2d):
+		animated_sprite_2d.speed_scale = 1.0
+		animated_sprite_2d.scale = _sprite_base_scale
+	if is_instance_valid(collision_ataque):
+		collision_ataque.set_deferred("disabled", true)
+
+	if restore_health:
+		_damage_seq += 1
+		invencivel = false
+		if is_instance_valid(point_light_2d):
+			point_light_2d.enabled = false
+		if is_instance_valid(flashlight) and flashlight.has_method("reset_battery"):
+			flashlight.reset_battery()
+		reset_health()
+	else:
+		_emit_hud_if_needed(true)
 
 
 func reset_health() -> void:
-	health = MAX_HEALTH
+	max_health = GameState.get_player_max_health()
+	health = max_health
 	is_dead = false
 	_update_health_ui_full()
+	_emit_hud_if_needed(true)
+
+
+func _sync_legacy_lifebar() -> void:
+	if not is_instance_valid(lifebar):
+		return
+	var safe_max: int = maxi(1, max_health)
+	var ratio_lost: float = 1.0 - (float(health) / float(safe_max))
+	lifebar.frame = clampi(int(round(ratio_lost * 3.0)), 0, 3)
 
 
 func _update_health_ui_full() -> void:
-	if is_instance_valid(lifebar):
-		lifebar.frame = 0
+	_sync_legacy_lifebar()
 	for life in hearts_list:
 		if not is_instance_valid(life):
 			continue
@@ -315,33 +579,87 @@ func _update_health_ui_full() -> void:
 			damage_anim.frame = 0
 
 
+func _emit_hud_if_needed(force: bool) -> void:
+	var dash_ratio: float = 1.0
+	if dash_cooldown > 0.001:
+		dash_ratio = clampf(1.0 - (_dash_cooldown_timer / dash_cooldown), 0.0, 1.0)
+
+	var battery_ratio: float = 1.0
+	var battery_overheated: bool = false
+	if is_instance_valid(flashlight):
+		if flashlight.has_method("get_battery_ratio"):
+			battery_ratio = float(flashlight.get_battery_ratio())
+		if flashlight.has_method("is_overheated"):
+			battery_overheated = bool(flashlight.is_overheated())
+
+	var changed: bool = (
+		force
+		or health != _last_hud_health
+		or max_health != _last_hud_max_health
+		or battery_overheated != _last_hud_overheated
+		or absf(dash_ratio - _last_hud_dash_ratio) >= 0.01
+		or absf(battery_ratio - _last_hud_battery_ratio) >= 0.008
+		or (dash_ratio == 1.0 and _last_hud_dash_ratio < 1.0)
+		or (battery_ratio == 1.0 and _last_hud_battery_ratio < 1.0)
+	)
+	if not changed:
+		return
+
+	_last_hud_health = health
+	_last_hud_max_health = max_health
+	_last_hud_dash_ratio = dash_ratio
+	_last_hud_battery_ratio = battery_ratio
+	_last_hud_overheated = battery_overheated
+	GameState.update_player_hud(health, max_health, dash_ratio, battery_ratio, battery_overheated)
+
+
 func SetShader_BlinkIntensity(newValue: float) -> void:
-	if animated_sprite_2d.material:
+	if is_instance_valid(animated_sprite_2d) and animated_sprite_2d.material:
 		animated_sprite_2d.material.set_shader_parameter("blink_intensity", newValue)
 
 
 func _on_animated_sprite_2d_animation_finished() -> void:
 	if animated_sprite_2d.animation == "Attack":
 		is_attacking = false
+		animated_sprite_2d.speed_scale = 1.0
 		collision_ataque.disabled = true
+		_hit_this_swing.clear()
 
 
 func _on_area_ataque_body_entered(body: Node2D) -> void:
 	if body == self or not body.has_method("damage"):
 		return
-	var armor = body.get("_light_armor")
-	var shielded: bool = armor != null and armor.has_method("is_intact") and armor.is_intact()
-	body.damage(1, global_position)
-	if not shielded:
-		AudioManager.play_sfx("hit")
-		_trigger_hitstop()
-
-
-func _trigger_hitstop() -> void:
-	if _is_hitstopping:
+	if body.get("is_dead") == true:
 		return
-	_is_hitstopping = true
-	Engine.time_scale = HITSTOP_TIME_SCALE
-	await get_tree().create_timer(HITSTOP_DURATION, true, false, true).timeout
-	Engine.time_scale = 1.0
-	_is_hitstopping = false
+
+	var body_id: int = body.get_instance_id()
+	if _hit_this_swing.has(body_id):
+		return
+	_hit_this_swing[body_id] = true
+
+	var armor: Variant = body.get("_light_armor")
+	var shielded: bool = armor != null and armor.has_method("is_intact") and bool(armor.is_intact())
+	var hit_pos: Vector2 = body.global_position.lerp(global_position, 0.25)
+
+	if shielded:
+		# Notify enemy so LightArmor flashes its shield bar/particles and AI reacts (turn/wake).
+		body.damage(0, global_position)
+		AudioManager.play_sfx("shield_ricochet", -1.5, 0.08)
+		EffectsManager.shake(0.16, 0.12)
+		var hint_text: String = "USE A LUZ!" if not _shown_shield_hint else "ESCUDO!"
+		_shown_shield_hint = true
+		EffectsManager.spawn_floating_text(hit_pos + Vector2(0, -28), hint_text, Color(0.6, 0.92, 1.0), 0.95)
+		var recoil_dir: float = signf(global_position.x - body.global_position.x)
+		if recoil_dir == 0.0:
+			recoil_dir = -_facing_direction
+		velocity.x = recoil_dir * SHIELD_RECOIL_SPEED
+	else:
+		if body.get("is_hurt") == true:
+			return
+		var dmg: int = GameState.get_player_damage()
+		var target_staggered: bool = body.has_method("is_staggered") and bool(body.call("is_staggered"))
+		body.damage(dmg, global_position)
+		AudioManager.play_sfx("hit", 1.0 if target_staggered else 0.0, 0.06)
+		EffectsManager.hitstop(0.05 if target_staggered else 0.045, 0.08)
+		EffectsManager.shake(0.28 if target_staggered else 0.22, 0.16 if target_staggered else 0.14)
+		EffectsManager.spawn_burst_particles(hit_pos, Color(1.0, 0.85, 0.5), 10, 155.0)

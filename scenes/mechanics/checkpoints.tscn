@@ -293,7 +293,7 @@ metadata/_edit_lock_ = true
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1608838818]
 visible = false
-modulate = Color(1.5148153, 0.9756687, 3.1681983, 1)
+modulate = Color(1.25, 0.95, 1.85, 1)
 position = Vector2(-0.99999994, -71.00001)
 scale = Vector2(0.857143, 0.8571429)
 sprite_frames = SubResource("SpriteFrames_10y5g")
@@ -301,7 +301,7 @@ autoplay = "default"
 frame_progress = 0.49868545
 
 [node name="PointLight2D" type="PointLight2D" parent="AnimatedSprite2D" unique_id=754018799]
-energy = 10.0
+energy = 2.2
 shadow_enabled = true
 shadow_filter_smooth = 34.0
 texture = SubResource("GradientTexture2D_5t7tx")

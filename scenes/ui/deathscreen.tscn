@@ -2,9 +2,18 @@
 
 [ext_resource type="Script" uid="uid://71vq1kw0mwpx" path="res://scripts/ui/deathscreen.gd" id="1_ylnw1"]
 
-[node name="CanvasLayer" type="CanvasLayer" unique_id=653701626]
-layer = 10
+[node name="DeathScreen" type="CanvasLayer" unique_id=653701626]
+process_mode = 3
+layer = 60
 script = ExtResource("1_ylnw1")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1402198501]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.02, 0.04, 1)
 
 [node name="VideoStreamPlayer" type="VideoStreamPlayer" parent="." unique_id=493088666]
 anchors_preset = 15
@@ -14,3 +23,52 @@ grow_horizontal = 2
 grow_vertical = 2
 expand = true
 metadata/_edit_use_anchors_ = true
+
+[node name="Overlay" type="Control" parent="." unique_id=1402198502]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BottomMargin" type="MarginContainer" parent="Overlay" unique_id=1402198503]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -124.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 26
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Overlay/BottomMargin" unique_id=1402198504]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="TipPanel" type="PanelContainer" parent="Overlay/BottomMargin/VBoxContainer" unique_id=1402198505]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="TipLabel" type="Label" parent="Overlay/BottomMargin/VBoxContainer/TipPanel" unique_id=1402198506]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.929412, 0.909804, 0.862745, 1)
+theme_override_font_sizes/font_size = 15
+text = "Dica: Quebre o escudo com a lanterna [RMB] antes de atacar"
+horizontal_alignment = 1
+
+[node name="SkipLabel" type="Label" parent="Overlay/BottomMargin/VBoxContainer" unique_id=1402198507]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.823529, 0.52549, 1)
+theme_override_font_sizes/font_size = 14
+text = "[Espaço] Renascer"
+horizontal_alignment = 1

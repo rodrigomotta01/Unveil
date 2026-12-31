@@ -3,15 +3,21 @@ extends Area2D
 @onready var collision: CollisionShape2D = $collision
 @onready var espinho: Sprite2D = $espinho
 
-# Evita múltiplos danos em áreas sobrepostas apenas para o Player
-var _player_atingido := false
+# Evita multiplos danos em areas sobrepostas apenas para o Player
+var _player_atingido: bool = false
+
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+	if not body_exited.is_connected(_on_body_exited):
+		body_exited.connect(_on_body_exited)
+
 
 func _on_body_entered(body: Node2D) -> void:
-	# CASO 1: Se for o Esqueleto ou qualquer inimigo no grupo "Enemies"
+	# CASO 1: Se for o Esqueleto ou inimigo comum no grupo "Enemies" (nunca insta-kill no Boss)
+	if body.is_in_group("boss") or body.name == "Boss":
+		return
 	if body.is_in_group("Enemies") and body.has_method("die"):
 		body.die()
 		return
@@ -19,21 +25,85 @@ func _on_body_entered(body: Node2D) -> void:
 	# CASO 2: Se for o Player
 	if body.is_in_group("player") and body.has_method("damage"):
 		if _player_atingido:
-			return # Ignora se o player já acabou de levar dano aqui
-			
+			return
+		if body.get("is_dead") == true:
+			return
+
 		_player_atingido = true
 		body.damage(global_position)
 
-		# Só teleporta se o dano não matou o player
+		# So reposiciona se o dano nao matou o player
 		if not body.is_dead:
-			var game = get_tree().get_first_node_in_group("game")
-			if game and game.has_method("get_last_checkpoint"):
-				await get_tree().create_timer(0.15).timeout
-				if is_instance_valid(body) and not body.is_dead:
-					body.global_position = game.get_last_checkpoint()
+			var tree := get_tree()
+			if tree == null:
+				_player_atingido = false
+				return
+			await tree.create_timer(0.15).timeout
+			if not is_inside_tree() or not is_instance_valid(self):
+				return
+			if not is_instance_valid(body) or body.is_dead:
+				_player_atingido = false
+				return
+
+			var safe_pos: Variant = _resolve_safe_respawn_position()
+			if safe_pos is Vector2:
+				if body.has_method("respawn_at"):
+					body.respawn_at(safe_pos as Vector2, false)
+				else:
+					body.global_position = safe_pos as Vector2
 					body.velocity = Vector2.ZERO
-					if game.has_method("reset_boss_arena"):
-						game.reset_boss_arena()
+
+			_player_atingido = false
+		else:
+			_player_atingido = false
+
+
+func _resolve_safe_respawn_position() -> Variant:
+	var tree := get_tree()
+	if tree == null:
+		return null
+
+	# Verifica primeiro se o player esta em uma Arena de Boss ativa
+	var active_arena: Node = _find_active_boss_arena(tree)
+	if is_instance_valid(active_arena):
+		if active_arena.has_method("get_safe_respawn_position"):
+			return active_arena.call("get_safe_respawn_position")
+		if active_arena.has_method("_obter_centro_arena"):
+			return (active_arena.call("_obter_centro_arena") as Vector2) + Vector2(0.0, -40.0)
+		if active_arena is Node2D:
+			return (active_arena as Node2D).global_position + Vector2(0.0, -40.0)
+
+	# Caso contrario, usa o ultimo checkpoint da fase sem resetar Boss injustamente
+	var game := tree.get_first_node_in_group("game")
+	if is_instance_valid(game) and game.has_method("get_last_checkpoint"):
+		return game.get_last_checkpoint()
+
+	return null
+
+
+func _find_active_boss_arena(tree: SceneTree) -> Node:
+	for arena in tree.get_nodes_in_group("boss_arena"):
+		if is_instance_valid(arena) and _is_arena_active(arena):
+			return arena
+
+	var current_scene := tree.current_scene
+	if is_instance_valid(current_scene):
+		var fallback := current_scene.find_child("ArenaBoss", true, false)
+		if is_instance_valid(fallback) and _is_arena_active(fallback):
+			return fallback
+
+	return null
+
+
+func _is_arena_active(arena: Node) -> bool:
+	var active_prop: Variant = arena.get("is_active")
+	if active_prop is bool and active_prop:
+		return true
+	var legacy_prop: Variant = arena.get("_arena_ativa")
+	if legacy_prop is bool and legacy_prop:
+		return true
+	return false
+
 
 func _on_body_exited(body: Node2D) -> void:
 	if body.is_in_group("player"):
