@@ -1,8 +1,7 @@
 [gd_scene format=4 uid="uid://dxv1mt5oob7af"]
 
 [ext_resource type="Script" uid="uid://1838f4rv7vej" path="res://scripts/levels/fase1.gd" id="1_ninsh"]
-[ext_resource type="AudioStream" path="res://assets/audio/noite.ogg" id="3_geqgc"]
-[ext_resource type="Texture2D" uid="uid://g72vhpdqtf1y" path="res://assets/backgrounds/BACKGROUND_4.png" id="4_ay6bi"]
+[ext_resource type="Texture2D" uid="uid://bv5fvexalsli7" path="res://assets/backgrounds/forest_veil_pro.png" id="4_ay6bi"]
 [ext_resource type="Texture2D" uid="uid://cwbno8w3aoqxd" path="res://assets/backgrounds/BACKGROUND_3.png" id="5_hm5dp"]
 [ext_resource type="Texture2D" uid="uid://cwip7ltipl1y7" path="res://assets/backgrounds/BACKGROUND_2.png" id="6_d8w7s"]
 [ext_resource type="Texture2D" uid="uid://hmpqw2ghmsia" path="res://assets/backgrounds/BACKGROUND_1.png" id="7_u8l5i"]
@@ -33,17 +32,13 @@
 [sub_resource type="Environment" id="Environment_kvuet"]
 background_mode = 3
 glow_enabled = true
-glow_intensity = 0.2
-glow_strength = 0.8
-glow_bloom = 0.7
+glow_intensity = 0.35
+glow_strength = 0.85
+glow_bloom = 0.22
 glow_blend_mode = 0
-glow_hdr_threshold = 0.0
-glow_hdr_scale = 1.0
-glow_hdr_luminance_cap = 110.0
-fog_mode = 1
-fog_light_color = Color(0.94101983, 0.9363209, 0.9911826, 1)
-fog_light_energy = 12.63
-fog_density = 1.0
+glow_hdr_threshold = 0.85
+glow_hdr_scale = 1.6
+glow_hdr_luminance_cap = 12.0
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_g470a"]
 atlas = ExtResource("9_bkrjd")
@@ -87,22 +82,6 @@ animations = [{
 "name": &"fly",
 "speed": 8.0
 }]
-
-[sub_resource type="GDScript" id="GDScript_rv1hm"]
-script/source = "extends AnimatedSprite2D
-
-
-# Called when the node enters the scene tree for the first time.
-func _ready() -> void:
-	pass # Replace with function body.
-
-
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta: float) -> void:
-	pass
-
-		
-"
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_kvuet"]
 atlas = ExtResource("10_50t2c")
@@ -2078,19 +2057,14 @@ shader = ExtResource("25_b0iat")
 [node name="Game" type="Node2D" unique_id=1006839918]
 script = ExtResource("1_ninsh")
 
-[node name="AmbiencePlayer" type="AudioStreamPlayer" parent="." unique_id=1712043802]
-stream = ExtResource("3_geqgc")
-volume_db = -5.0
-autoplay = true
-
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1727302961]
 environment = SubResource("Environment_kvuet")
 
 [node name="DirectionalLight2D" type="DirectionalLight2D" parent="." unique_id=103024750]
 rotation = -0.6719518
-color = Color(0.44578505, 0.44567972, 0.9999941, 1)
-energy = 2.0
-range_item_cull_mask = 0
+color = Color(0.54, 0.68, 0.96, 1)
+energy = 0.26
+range_item_cull_mask = 1
 shadow_enabled = true
 shadow_filter_smooth = 5.0
 max_distance = 9214.0
@@ -2098,18 +2072,23 @@ max_distance = 9214.0
 [node name="ParallaxBackground" type="Node2D" parent="." unique_id=1388663498]
 
 [node name="Parallax2DBackground4" type="Parallax2D" parent="ParallaxBackground" unique_id=1785487050]
-z_index = -2
-scroll_scale = Vector2(0.2, 0.2)
-repeat_size = Vector2(1152, 0)
+z_index = -10
+scroll_scale = Vector2(0.18, 0.06)
+repeat_size = Vector2(1344, 0)
+repeat_times = 4
 metadata/_edit_lock_ = true
 
 [node name="Sprite2D" type="Sprite2D" parent="ParallaxBackground/Parallax2DBackground4" unique_id=1104348564]
-modulate = Color(0.9721986, 0.9721986, 0.9721986, 1)
-position = Vector2(576, 324)
+modulate = Color(0.84, 0.88, 0.94, 1)
+texture_filter = 1
+position = Vector2(-120, -40)
+scale = Vector2(2.1, 2.1)
 texture = ExtResource("4_ay6bi")
+centered = false
 metadata/_edit_lock_ = true
 
 [node name="Parallax2DBackground3" type="Parallax2D" parent="ParallaxBackground" unique_id=544769657]
+visible = false
 z_index = -2
 scroll_scale = Vector2(0.25, 0.25)
 scroll_offset = Vector2(-145, -40)
@@ -2123,6 +2102,7 @@ texture = ExtResource("5_hm5dp")
 metadata/_edit_lock_ = true
 
 [node name="Parallax2DBackground2" type="Parallax2D" parent="ParallaxBackground" unique_id=627754241]
+visible = false
 z_index = -2
 scroll_scale = Vector2(0.3, 0.3)
 repeat_size = Vector2(2534, 0)
@@ -2136,6 +2116,7 @@ texture = ExtResource("6_d8w7s")
 metadata/_edit_lock_ = true
 
 [node name="Parallax2DBackground1" type="Parallax2D" parent="ParallaxBackground" unique_id=1508328818]
+visible = false
 z_index = -2
 scroll_scale = Vector2(0.4, 0.4)
 repeat_size = Vector2(1368, 0)
@@ -2148,6 +2129,7 @@ texture = ExtResource("7_u8l5i")
 metadata/_edit_lock_ = true
 
 [node name="Parallax2DBackground0" type="Parallax2D" parent="ParallaxBackground" unique_id=1104227061]
+visible = false
 z_index = -2
 scroll_scale = Vector2(0.5, 0.5)
 repeat_size = Vector2(1368, 0)
@@ -2174,7 +2156,6 @@ sprite_frames = SubResource("SpriteFrames_p3ank")
 animation = &"fly"
 autoplay = "fly"
 frame_progress = 0.616926
-script = SubResource("GDScript_rv1hm")
 
 [node name="AnimatedSprite2D2" type="AnimatedSprite2D" parent="ParallaxBackground/Parallax2DBackground5" unique_id=1750307601]
 position = Vector2(326.00003, 207.00002)
@@ -2183,7 +2164,6 @@ sprite_frames = SubResource("SpriteFrames_p3ank")
 animation = &"fly"
 autoplay = "fly"
 frame_progress = 0.616926
-script = SubResource("GDScript_rv1hm")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="ParallaxBackground/Parallax2DBackground5" unique_id=1570800982]
 position = Vector2(280, 225)
@@ -2192,7 +2172,6 @@ sprite_frames = SubResource("SpriteFrames_p3ank")
 animation = &"fly"
 autoplay = "fly"
 frame_progress = 0.616926
-script = SubResource("GDScript_rv1hm")
 
 [node name="Background Elements" type="Node2D" parent="." unique_id=532699057]
 
@@ -2207,7 +2186,7 @@ frame_progress = 0.2628406
 
 [node name="LuzFogueira" type="PointLight2D" parent="Background Elements/Fogueira1" unique_id=1388119984]
 color = Color(0.9933472, 0.74738556, 0.5588134, 1)
-energy = 6.0
+energy = 2.1
 range_z_min = -2
 range_z_max = 1
 shadow_enabled = true
@@ -2226,7 +2205,7 @@ frame_progress = 0.31777757
 
 [node name="LuzFogueira" type="PointLight2D" parent="Background Elements/Fogueira2" unique_id=1473284390]
 color = Color(0.9933472, 0.74738556, 0.5588134, 1)
-energy = 6.0
+energy = 2.1
 range_z_min = -2
 range_z_max = 1
 shadow_enabled = true
@@ -2698,7 +2677,7 @@ position = Vector2(10887.595, 197.418)
 
 [node name="Skeleton6" parent="Enemies" unique_id=804841180 instance=ExtResource("28_ntq3m")]
 position = Vector2(1535, 377)
-light_armor_debug_log = true
+light_armor_debug_log = false
 
 [node name="Skeleton7" parent="Enemies" unique_id=1491214252 instance=ExtResource("28_ntq3m")]
 position = Vector2(12451.826, 395.5015)

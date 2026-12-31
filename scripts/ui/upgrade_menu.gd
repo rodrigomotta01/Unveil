@@ -27,21 +27,21 @@ const COLOR_SHADOW := Color(0.01, 0.01, 0.02, 0.95)
 const UPGRADE_CATALOG: Array[Dictionary] = [
 	{
 		"key": "blade",
-		"title": "LÂMINA DO ALVORECER",
+		"title": "Lâmina do Alvorecer",
 		"art": "res://assets/sprites/ui/gothic/art_skill_blade_dark.png",
 		"desc": "Dano 1 → 2 → 3\nCadência +14% por grau",
 	},
 	{
 		"key": "lantern",
-		"title": "LENTE LUNAR",
+		"title": "Lente Lunar",
 		"art": "res://assets/sprites/ui/gothic/art_skill_lantern_dark.png",
-		"desc": "Chama +35% por grau\nDreno do Véu +32% por grau",
+		"desc": "Chama +35% por grau\nDreno do Véu +32%",
 	},
 	{
 		"key": "vigor",
-		"title": "VIGOR DO VÉU",
+		"title": "Vigor do Véu",
 		"art": "res://assets/sprites/ui/gothic/art_skill_vigor_dark.png",
-		"desc": "Vitalidade 3 → 4 → 5\nEsquiva recarrega mais rápido",
+		"desc": "Vitalidade 3 → 4 → 5\nEsquiva mais rápida",
 	},
 ]
 
@@ -210,7 +210,7 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.name = "AltarTitle"
-	title.text = "ALTAR DO VÉU — ASCENSÃO"
+	title.text = "Altar do Véu — Ascensão"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _font_pirata != null:
 		title.add_theme_font_override("font", _font_pirata)
@@ -395,7 +395,7 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if _font_pirata != null:
 		title_lbl.add_theme_font_override("font", _font_pirata)
-	title_lbl.add_theme_font_size_override("font_size", 13)
+	title_lbl.add_theme_font_size_override("font_size", 20)
 	title_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	card.add_child(title_lbl)
 
@@ -427,13 +427,13 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 	level_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	level_lbl.text = "NV. 0 → 1"
 	level_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if _font_pirata != null:
-		level_lbl.add_theme_font_override("font", _font_pirata)
-	level_lbl.add_theme_font_size_override("font_size", 12)
+	if _font_pixel != null:
+		level_lbl.add_theme_font_override("font", _font_pixel)
+	level_lbl.add_theme_font_size_override("font_size", 13)
 	level_lbl.add_theme_color_override("font_color", COLOR_INK_CRIMSON)
 	bottom_col.add_child(level_lbl)
 
-	# Concise stat bonus description in EBGaramond (15px, warm ivory, autowrap)
+	# Concise stat bonus description in DotGothic16 (13px, warm ivory, autowrap)
 	var desc_lbl := Label.new()
 	desc_lbl.name = "DescLabel"
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -442,7 +442,7 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _font_pixel != null:
 		desc_lbl.add_theme_font_override("font", _font_pixel)
-	desc_lbl.add_theme_font_size_override("font_size", 15)
+	desc_lbl.add_theme_font_size_override("font_size", 13)
 	desc_lbl.add_theme_color_override("font_color", COLOR_INK_WARM)
 	bottom_col.add_child(desc_lbl)
 
