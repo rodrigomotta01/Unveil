@@ -19,7 +19,7 @@
 [ext_resource type="Texture2D" uid="uid://yc6dhtrvm3p0" path="res://assets/sprites/character/attack10.png" id="13_pf23h"]
 [ext_resource type="Texture2D" uid="uid://c7jib7sbr11" path="res://assets/sprites/character/attack11.png" id="14_dt7fs"]
 [ext_resource type="Texture2D" uid="uid://vmmu4g7s6kwe" path="res://assets/sprites/character/pray.png" id="17_wqfne"]
-[ext_resource type="Texture2D" uid="uid://c1u3i7aaef1pf" path="res://assets/sprites/character/lantern_sheet.png" id="18_lantern"]
+[ext_resource type="Texture2D" uid="uid://cxbk1m7b6parj" path="res://assets/sprites/character/sword_light_sheet.png" id="18_sword_light"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_smehm"]
 resource_local_to_scene = true
@@ -155,29 +155,57 @@ region = Rect2(256, 0, 64, 64)
 atlas = ExtResource("6_tuyoq")
 region = Rect2(320, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_lantern_0"]
-atlas = ExtResource("18_lantern")
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_0"]
+atlas = ExtResource("18_sword_light")
 region = Rect2(0, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_lantern_1"]
-atlas = ExtResource("18_lantern")
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_1"]
+atlas = ExtResource("18_sword_light")
 region = Rect2(64, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_lantern_2"]
-atlas = ExtResource("18_lantern")
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_2"]
+atlas = ExtResource("18_sword_light")
 region = Rect2(128, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_lantern_3"]
-atlas = ExtResource("18_lantern")
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_3"]
+atlas = ExtResource("18_sword_light")
 region = Rect2(192, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_lantern_4"]
-atlas = ExtResource("18_lantern")
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_4"]
+atlas = ExtResource("18_sword_light")
 region = Rect2(256, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_lantern_5"]
-atlas = ExtResource("18_lantern")
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_5"]
+atlas = ExtResource("18_sword_light")
 region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_6"]
+atlas = ExtResource("18_sword_light")
+region = Rect2(384, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_7"]
+atlas = ExtResource("18_sword_light")
+region = Rect2(448, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_8"]
+atlas = ExtResource("18_sword_light")
+region = Rect2(512, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_9"]
+atlas = ExtResource("18_sword_light")
+region = Rect2(576, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_10"]
+atlas = ExtResource("18_sword_light")
+region = Rect2(640, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_11"]
+atlas = ExtResource("18_sword_light")
+region = Rect2(704, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sword_light_12"]
+atlas = ExtResource("18_sword_light")
+region = Rect2(768, 0, 64, 64)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_tuyoq"]
 animations = [{
@@ -291,29 +319,6 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_lantern_0")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_lantern_1")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_lantern_2")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_lantern_3")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_lantern_4")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_lantern_5")
-}],
-"loop": true,
-"name": &"Lantern",
-"speed": 8.0
-}, {
-"frames": [{
-"duration": 1.0,
 "texture": SubResource("AtlasTexture_gl8cc")
 }, {
 "duration": 1.0,
@@ -357,6 +362,60 @@ animations = [{
 "loop": true,
 "name": &"Running",
 "speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_4")
+}],
+"loop": false,
+"name": &"SwordLightDraw",
+"speed": 13.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_8")
+}],
+"loop": true,
+"name": &"SwordLightHold",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_9")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_10")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_11")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sword_light_12")
+}],
+"loop": false,
+"name": &"SwordLightSheathe",
+"speed": 13.0
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_fjrip"]

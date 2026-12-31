@@ -57,10 +57,15 @@ const CAMERA_MOUSE_BIAS_MAX: float = 42.0
 const CAMERA_BASE_Y: float = -115.0
 const CAMERA_LOOK_SMOOTH: float = 4.5
 const FLASHLIGHT_OFFSET_X: float = 25.0
+const FLASHLIGHT_BASE_Y: float = -4.0
+const SWORD_TIP_OFFSET: Vector2 = Vector2(28.0, -2.0)
+const SWORD_LIGHT_HOLD_RELEASE_THRESHOLD: float = 0.25
 const FOOTSTEP_INTERVAL: float = 0.26
 const FEET_PARTICLE_OFFSET: Vector2 = Vector2(0.0, 44.0)
 
 const MAX_HEALTH: int = 3
+
+enum SwordLightState { NONE, DRAW, HOLD, SHEATHE }
 
 var hearts_list: Array[Node] = []
 var lifebar: AnimatedSprite2D = null
@@ -75,6 +80,9 @@ var was_on_floor: bool = true
 var is_praying: bool = false
 var invencivel: bool = false
 var moedas: int = 0
+
+var _sword_light_state: SwordLightState = SwordLightState.NONE
+var _sword_light_hold_elapsed: float = 0.0
 
 var _sprite_base_scale: Vector2 = Vector2(1.75, 1.75)
 var _squash_tween: Tween = null
@@ -161,6 +169,7 @@ func _on_upgrades_changed() -> void:
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		_disable_dash_phase()
+		_cancel_sword_light()
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_emit_hud_if_needed(false)
@@ -182,6 +191,7 @@ func _physics_process(delta: float) -> void:
 
 	if is_praying:
 		_disable_dash_phase()
+		_cancel_sword_light()
 		_attack_buffer_timer = 0.0
 		if is_attacking:
 			_cancel_attack()
@@ -201,7 +211,7 @@ func _physics_process(delta: float) -> void:
 	_was_grounded_physics = on_floor_now
 
 	# --- JUMP BUFFER ---
-	if Input.is_action_just_pressed("ui_accept"):
+	if Input.is_action_just_pressed("ui_accept") and _sword_light_state == SwordLightState.NONE:
 		_jump_buffer_timer = JUMP_BUFFER_TIME
 	else:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
@@ -243,6 +253,27 @@ func _physics_process(delta: float) -> void:
 	if _knockback_timer > 0.0:
 		_knockback_timer = maxf(0.0, _knockback_timer - delta)
 		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_FRICTION * delta)
+	elif _sword_light_state != SwordLightState.NONE:
+		_sword_light_hold_elapsed += delta
+		_jump_buffer_timer = 0.0
+		_attack_buffer_timer = 0.0
+		velocity.x = 0.0
+		animated_sprite_2d.flip_h = (_facing_direction < 0.0)
+		area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
+
+		if _sword_light_state == SwordLightState.HOLD:
+			if not is_instance_valid(flashlight) or flashlight.overheated or not flashlight.enabled:
+				_start_sword_light_sheathe()
+			else:
+				flashlight.position = Vector2(SWORD_TIP_OFFSET.x * _facing_direction, SWORD_TIP_OFFSET.y)
+				if flashlight.has_method("set_fixed_direction"):
+					flashlight.set_fixed_direction(Vector2(_facing_direction, 0.0))
+
+		if not on_floor_now and velocity.y > 40.0:
+			_cancel_sword_light()
+		elif Input.is_action_just_pressed("Dash") and _dash_cooldown_timer <= 0.0:
+			_cancel_sword_light()
+			_start_dash(Input.get_axis("Left", "Right"))
 	else:
 		# Consumo de Attack Buffer (permite encadear golpes suavemente ao pousar ou terminar o golpe)
 		if _attack_buffer_timer > 0.0 and not is_attacking:
@@ -396,8 +427,62 @@ func _cancel_attack() -> void:
 		collision_ataque.disabled = true
 
 
-func _is_lantern_active() -> bool:
-	return is_instance_valid(flashlight) and bool(flashlight.get("is_on"))
+func _start_sword_light_draw(from_mouse: bool = false) -> void:
+	_sword_light_state = SwordLightState.DRAW
+	_sword_light_hold_elapsed = 0.0
+	velocity.x = 0.0
+	_jump_buffer_timer = 0.0
+	_attack_buffer_timer = 0.0
+
+	if from_mouse:
+		var aim_dx: float = get_global_mouse_position().x - global_position.x
+		if absf(aim_dx) > 4.0:
+			_facing_direction = 1.0 if aim_dx > 0.0 else -1.0
+	else:
+		var input_dir: float = Input.get_axis("Left", "Right")
+		if input_dir != 0.0:
+			_facing_direction = signf(input_dir)
+
+	animated_sprite_2d.flip_h = (_facing_direction < 0.0)
+	area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
+	animated_sprite_2d.speed_scale = 1.0
+	animated_sprite_2d.offset.y = 0
+	animated_sprite_2d.play("SwordLightDraw")
+
+	if is_instance_valid(flashlight):
+		flashlight.enabled = false
+		flashlight.position = Vector2(SWORD_TIP_OFFSET.x * _facing_direction, SWORD_TIP_OFFSET.y)
+		if flashlight.has_method("set_fixed_direction"):
+			flashlight.set_fixed_direction(Vector2(_facing_direction, 0.0))
+
+	AudioManager.play_sfx("flashlight_toggle", -4.0)
+
+
+func _start_sword_light_sheathe() -> void:
+	if _sword_light_state == SwordLightState.NONE or _sword_light_state == SwordLightState.SHEATHE:
+		return
+	if is_instance_valid(flashlight):
+		flashlight.enabled = false
+	_sword_light_state = SwordLightState.SHEATHE
+	velocity.x = 0.0
+	animated_sprite_2d.flip_h = (_facing_direction < 0.0)
+	animated_sprite_2d.speed_scale = 1.0
+	animated_sprite_2d.offset.y = 0
+	animated_sprite_2d.play("SwordLightSheathe")
+	AudioManager.play_sfx("flashlight_toggle", -6.0)
+
+
+func _cancel_sword_light() -> void:
+	if _sword_light_state == SwordLightState.NONE:
+		if is_instance_valid(flashlight) and flashlight.enabled:
+			flashlight.enabled = false
+		return
+	_sword_light_state = SwordLightState.NONE
+	_sword_light_hold_elapsed = 0.0
+	if is_instance_valid(flashlight):
+		flashlight.enabled = false
+		if flashlight.has_method("clear_fixed_direction"):
+			flashlight.clear_fixed_direction()
 
 
 func _spawn_dash_afterimage() -> void:
@@ -428,7 +513,7 @@ func _spawn_dash_afterimage() -> void:
 
 
 func _update_animations() -> void:
-	if is_attacking or is_dead or is_praying:
+	if is_attacking or is_dead or is_praying or _sword_light_state != SwordLightState.NONE:
 		return
 	if animated_sprite_2d.speed_scale != 1.0:
 		animated_sprite_2d.speed_scale = 1.0
@@ -440,22 +525,7 @@ func _update_animations() -> void:
 	else:
 		was_on_floor = true
 		var direction := Input.get_axis("Left", "Right")
-		var lantern_pose: bool = (
-			_dash_timer <= 0.0
-			and _is_lantern_active()
-			and absf(velocity.x) <= 60.0
-			and animated_sprite_2d.sprite_frames != null
-			and animated_sprite_2d.sprite_frames.has_animation("Lantern")
-		)
-		if lantern_pose:
-			var aim_dx: float = get_global_mouse_position().x - global_position.x
-			if absf(aim_dx) > 4.0:
-				_facing_direction = 1.0 if aim_dx > 0.0 else -1.0
-			animated_sprite_2d.flip_h = _facing_direction < 0.0
-			area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
-			animated_sprite_2d.play("Lantern")
-			animated_sprite_2d.offset.y = 0
-		elif direction != 0.0 and absf(velocity.x) > 15.0:
+		if direction != 0.0 and absf(velocity.x) > 15.0:
 			animated_sprite_2d.play("Running")
 			animated_sprite_2d.offset.y = 2
 		else:
@@ -486,10 +556,15 @@ func _process(delta: float) -> void:
 	else:
 		shadow.visible = false
 
-	# Flip suave da lanterna conforme direcao do personagem
+	# Posicionamento da luz na ponta da katana durante o canal ou flip suave em repouso
 	if is_instance_valid(flashlight):
-		var target_lantern_x: float = FLASHLIGHT_OFFSET_X * _facing_direction
-		flashlight.position.x = lerpf(flashlight.position.x, target_lantern_x, clampf(16.0 * delta, 0.0, 1.0))
+		if _sword_light_state != SwordLightState.NONE:
+			flashlight.position = Vector2(SWORD_TIP_OFFSET.x * _facing_direction, SWORD_TIP_OFFSET.y)
+		else:
+			var target_lantern_x: float = FLASHLIGHT_OFFSET_X * _facing_direction
+			var t_pos: float = clampf(16.0 * delta, 0.0, 1.0)
+			flashlight.position.x = lerpf(flashlight.position.x, target_lantern_x, t_pos)
+			flashlight.position.y = lerpf(flashlight.position.y, FLASHLIGHT_BASE_Y, t_pos)
 
 	# Camera com Look-Ahead suave (preserva camera.offset usado pelo EffectsManager.shake)
 	if is_instance_valid(camera):
@@ -502,7 +577,25 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("Attack") and not is_dead and not is_praying:
+	if event.is_action_pressed("Flashlight") and not event.is_echo():
+		if is_dead or is_praying:
+			return
+		if _sword_light_state == SwordLightState.NONE:
+			if is_on_floor() and not is_attacking and _dash_timer <= 0.0 and _knockback_timer <= 0.0 and is_instance_valid(flashlight):
+				if flashlight.overheated:
+					AudioManager.play_sfx("overheat", -7.0, 0.06)
+					return
+				_start_sword_light_draw(event is InputEventMouseButton)
+		elif _sword_light_state == SwordLightState.HOLD or _sword_light_state == SwordLightState.DRAW:
+			_start_sword_light_sheathe()
+		return
+
+	if event.is_action_released("Flashlight"):
+		if _sword_light_state == SwordLightState.HOLD and _sword_light_hold_elapsed >= SWORD_LIGHT_HOLD_RELEASE_THRESHOLD:
+			_start_sword_light_sheathe()
+		return
+
+	if event.is_action_pressed("Attack") and not is_dead and not is_praying and _sword_light_state == SwordLightState.NONE:
 		if not is_attacking and _dash_timer <= 0.0 and _knockback_timer <= 0.0:
 			_attack_buffer_timer = 0.0
 			ataque_player()
@@ -524,6 +617,7 @@ func damage(damage_source_position: Vector2 = Vector2.ZERO) -> void:
 	if is_dead or health <= 0 or invencivel or is_praying or _dash_timer > 0.0:
 		return
 
+	_cancel_sword_light()
 	invencivel = true
 	health = maxi(0, health - 1)
 	_damage_seq += 1
@@ -614,6 +708,7 @@ func respawn_at(new_global_position: Vector2, restore_health: bool = true) -> vo
 	_jump_buffer_timer = 0.0
 	_attack_buffer_timer = 0.0
 	_disable_dash_phase()
+	_cancel_sword_light()
 	is_attacking = false
 	is_praying = false
 	_hit_this_swing.clear()
@@ -713,9 +808,27 @@ func _on_animated_sprite_2d_animation_finished() -> void:
 		animated_sprite_2d.speed_scale = 1.0
 		collision_ataque.disabled = true
 		_hit_this_swing.clear()
-		if _attack_buffer_timer > 0.0 and not is_dead and not is_praying and _dash_timer <= 0.0 and _knockback_timer <= 0.0:
+		if _attack_buffer_timer > 0.0 and not is_dead and not is_praying and _dash_timer <= 0.0 and _knockback_timer <= 0.0 and _sword_light_state == SwordLightState.NONE:
 			_attack_buffer_timer = 0.0
 			ataque_player()
+	elif animated_sprite_2d.animation == "SwordLightDraw" and _sword_light_state == SwordLightState.DRAW:
+		if is_dead or is_praying or not is_instance_valid(flashlight) or flashlight.overheated:
+			_cancel_sword_light()
+			return
+		_sword_light_state = SwordLightState.HOLD
+		animated_sprite_2d.flip_h = (_facing_direction < 0.0)
+		animated_sprite_2d.speed_scale = 1.0
+		animated_sprite_2d.offset.y = 0
+		animated_sprite_2d.play("SwordLightHold")
+		flashlight.position = Vector2(SWORD_TIP_OFFSET.x * _facing_direction, SWORD_TIP_OFFSET.y)
+		if flashlight.has_method("set_fixed_direction"):
+			flashlight.set_fixed_direction(Vector2(_facing_direction, 0.0))
+		flashlight.enabled = true
+	elif animated_sprite_2d.animation == "SwordLightSheathe" and _sword_light_state == SwordLightState.SHEATHE:
+		_sword_light_state = SwordLightState.NONE
+		_sword_light_hold_elapsed = 0.0
+		if is_instance_valid(flashlight) and flashlight.has_method("clear_fixed_direction"):
+			flashlight.clear_fixed_direction()
 
 
 func _check_attack_overlapping_bodies() -> void:
