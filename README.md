@@ -1,59 +1,72 @@
 # Unveil
 
-Jogo 2D de ação e plataforma feito na **Godot Engine 4.7** (GDScript, renderer `Mobile`, pixel art + iluminação 2D), evoluído a partir do projeto base `PedroDuarte123/trabalho-cg`.
+Jogo 2D de ação, exploração e plataforma gótico-lunar desenvolvido na **Godot Engine 4.7** (GDScript 2.0, renderer `Mobile`, pixel art + iluminação HDR 2D), evoluído a partir do projeto base `PedroDuarte123/trabalho-cg`.
+
+> Para a arquitetura detalhada, pilares de design, fórmulas matemáticas de balanceamento e referências técnicas adotadas, consulte [`docs/REFERENCES_AND_DESIGN.md`](docs/REFERENCES_AND_DESIGN.md).
 
 ## Mecânica Principal
-Explore fases sombrias usando sua **lanterna direcional** (com oclusão real por paredes) para revelar, paralisar e drenar a **armadura de luz (`LightArmor`)** dos inimigos e chefes — deixando-os vulneráveis aos seus ataques corpo a corpo.
+Explore três biomas sombrios empunhando sua **lanterna direcional** (com oclusão real por paredes e gerenciamento de bateria/foco) para revelar, conter e drenar a **armadura de sombra (`LightArmor`)** de inimigos e chefes — abrindo janelas de atordoamento e vulnerabilidade para golpes corpo a corpo e combos encadeados.
 
 ## Recursos Implementados
-- **Ciclo completo de jogo:** Menu Principal (`Continuar`, `Novo Jogo`, `Controles`, volumes), Menu de Pausa (`Esc`), Tela de Morte e Tela de Vitória após derrotar o Boss.
-- **HUD completa:** corações de vida, contador persistente de moedas e barra dinâmica de vida + escudo de luz do Boss.
-- **Game Feel aprimorado:** Coyote Time, Jump Buffering, altura de pulo fixa consistente, Dash (`Shift`) com esquiva e rastro visual, e Hitstop nos impactos.
-- **Lanterna & `LightArmor`:** textura do feixe cacheada, bloqueio por paredes (`occluder_collision_mask`), reação animada do inimigo sob a luz (recuo/tensão, tremor progressivo, partículas de luz, som de dreno e barra de escudo).
-- **Inimigos & Boss:** Esqueletos patrulheiros, Morcegos (`Bat`) que dormem até serem despertados pelo jogador ou pela lanterna, e Boss na Fase 3 com reset completo da arena ao morrer, animações de invocação/almas e checkpoint pré-arena.
-- **Áudio original:** `AudioManager` com pool de SFX procedurais e trilhas ambiente/boss próprias (sem material com direitos autorais).
-- **Persistência (`GameState`):** salva moedas, checkpoints por fase, fase atual e volumes em `user://savegame.cfg`.
+- **Movimento e Game Feel:** aceleração/desaceleração responsivas, **pulo de altura variável** com *apex hang-time*, **Coyote Time** (`0.12s`), **Jump Buffering** (`0.12s`), **Dash** (`Shift`) com breve invulnerabilidade e *afterimages*, *squash & stretch*, partículas de impacto, **Hitstop** seguro por geração e **Camera Shake** baseado em trauma (`EffectsManager`).
+- **Lanterna com Bateria & Foco (`FlashlightDummy` × `LightArmor`):** textura do cone cacheada, oclusão por paredes (`occluder_collision_mask`), consumo de bateria com recarga automática, alerta visual/flicker abaixo de `25%` e proteção de superaquecimento; derrete o Véu dos inimigos com tremor progressivo, partículas, barra diegética e quebra explosiva.
+- **Altar de Melhorias & Economia de Fragmentos Lunares (`[U]` nas Fogueiras):** colete **Fragmentos Lunares** persistentes pelo mapa, abates e relíquias de Lore para aprimorar 3 trilhas (níveis `0 → 2`):
+  - **Lâmina do Alvorecer (`blade`):** dano `1 → 2 → 3` e velocidade de corte `+14%/nível`.
+  - **Lente Lunar (`lantern`):** bateria máxima `100 → 135 → 170` e dreno de Véu `+32%/nível`.
+  - **Vigor do Véu (`vigor`):** vida máxima `3 → 4 → 5` corações e recarga de Dash `0.65s → 0.50s → 0.35s`.
+- **Inimigos com FSM & Boss em 2 Fases:**
+  - **Esqueleto:** patrulha com proteção contra penhascos, percepção por linha de visão (LOS), golpes normal e pesado telegrafados e atordoamento ao quebrar o Véu.
+  - **Morcego (`Bat`):** emboscada aérea com navegação por 3 raios de desvio de obstáculos, mergulho preditivo telegrafado e despertar por proximidade/lanterna/dano.
+  - **Guardião do Véu (Boss da Fase III):** combate em **2 fases** (`Fase II — Fúria do Véu` em `≤ 55%` HP) com *Corte do Véu*, *Investida Sombria* com mira telegrafada, canalização de *Recarga de Véu* interrompível com a lanterna/ataques, invocação de *Almas do Véu* (purificáveis também pela lanterna), proteção anti-stun infinito com janela de **Stagger (`1.5x` dano)** e respawn seguro dentro da arena ao cair nos espinhos com HP restante.
+- **Narrativa Ambiental, Level Design & Direção de Arte:** 3 biomas com fundos exclusivos em pixel art (`320×180` quantizados em paleta fechada ≤ 20 cores, zero *mixels*) e **tilesets únicos por bioma** (*Floresta do Véu* com `Tiles.png`, *Ruínas das Colunas* com `Tiles_Fase2_Ruins.png` e rotas verticais alternativas, *Santuário do Véu* com `Tiles_Fase3_Sanctuary.png`, galeria vertical e Catedral do Guardião com piso firme, 2 níveis de plataformas e halo de leitura no Boss), decorados por `LevelDecorator`, `Fase2Decor` e `Fase3Decor` com alto espaço negativo, tochas cintilantes, névoa volumétrica (`fog.gdshader`), vinheta suavizada (`vignette_atmosphere.gdshader`) e **6 Relíquias de Lore (`LoreShrine`)** (`+2 Fragmentos Lunares` cada).
+- **UI Pixel-Medieval & HUD Dark Fantasy:** Main Screen estilo *Graveyard Keeper* com panorama Dark Fantasy e logo `UNVEIL` em pedra cinzelada, tipografia pixel-RPG (`Jacquard24` em *Title Case* + `DotGothic16`), HUD ornamentado em latão/ouro (medalhão de retrato, barra de vida pontuda com trilha de dano, 3–5 gemas rubi e barra da Lanterna — **sem barra de dash**), Tela de Ascensão em **cartas escuras em pixel art**, Menu de Pausa compacto, Barra de Boss ornamentada com brasão rubi central e Tela de Vitória com tabela RPG em 2 colunas e **Rank S / A / B / C**.
+- **Acessibilidade & Persistência (`GameState`):** toggles persistentes para **Screen Shake** e **Reduzir Flashes/Movimento** disponíveis no Menu Principal e no Menu de Pausa, além de salvamento automático em `user://savegame.cfg` (moedas coletadas por ID, checkpoints, upgrades, lore descoberta, estatísticas da run e volumes).
+- **Áudio Original em 3 Camadas (`AudioManager`):** músicas com *crossfade* (`unveil_theme.ogg`, `boss_theme.ogg`), camada ambiente noturna dedicada (`noite.ogg`) e pool de 12 canais para SFX em disco + 12 SFX sintetizados proceduralmente em memória (PCM 16-bit).
 
 ## Controles
 - **A / D**: Mover para esquerda / direita
-- **Espaço**: Pular (altura fixa; `S + Espaço` para descer de plataformas one-way)
+- **Espaço**: Pular (segure para pulo alto, solte cedo para pulo curto; **S + Espaço** desce por plataformas *one-way*; também pula a panorâmica inicial e a tela de morte)
 - **Shift**: Dash com breve invulnerabilidade
-- **Botão Direito do Mouse**: Ligar / desligar lanterna (mira segue o cursor)
-- **Botão Esquerdo do Mouse**: Ataque corpo a corpo
-- **E**: Interagir (checkpoints e portais)
-- **Esc**: Pausar
+- **Botão Direito do Mouse (`RMB`)**: Ligar / desligar lanterna (mira segue o cursor; gerencie a bateria para não superaquecer)
+- **Botão Esquerdo do Mouse (`LMB`)**: Ataque corpo a corpo
+- **E**: Interagir (acender fogueiras/checkpoints, ler Relíquias de Lore e atravessar portais)
+- **U**: Abrir / fechar o **Altar de Melhorias** junto a uma fogueira
+- **Esc**: Pausar / fechar menus
 
 ## Estrutura do Projeto
 
 ```text
 Unveil/
 ├── project.godot
+├── README.md
+├── docs/
+│   └── REFERENCES_AND_DESIGN.md  # Pilares de design, fórmulas matemáticas e arquitetura
 ├── assets/
 │   ├── audio/
-│   │   ├── music/          # Trilhas originais (.ogg): unveil_theme, boss_theme
-│   │   ├── sfx/            # Efeitos sonoros originais (.wav)
-│   │   └── noite.ogg       # Som ambiente noturno
-│   ├── backgrounds/        # Fundos em camadas / parallax das fases 1, 2 e 3
+│   │   ├── music/                # Trilhas originais (.ogg): unveil_theme, boss_theme
+│   │   ├── sfx/                  # Efeitos sonoros originais (.wav)
+│   │   └── noite.ogg             # Camada de som ambiente noturno
+│   ├── backgrounds/              # Fundos em camadas / parallax das fases 1, 2 e 3
 │   └── sprites/
-│       ├── character/      # Sprites e normal maps do jogador
-│       ├── enemies/        # Sprites (e fontes .aseprite do Boss)
-│       ├── environment/    # Tilesets, props, plataformas, portais e moedas
-│       └── ui/             # HUD, barras de vida, teclas e tela de morte
-├── shaders/                # Shaders 2D (blink, fog, foreground) e materiais (.tres)
+│       ├── character/            # Sprites e normal maps do jogador
+│       ├── enemies/              # Sprites (e fontes .aseprite do Boss)
+│       ├── environment/          # Tilesets, props, plataformas, portais, moedas e tochas
+│       └── ui/                   # HUD, barras de vida, teclas e vídeo da tela de morte
+├── shaders/                      # blink, fog, foreground, vignette_atmosphere (.gdshader) e .tres
 ├── scenes/
-│   ├── levels/             # Fase1.tscn, Fase2.tscn, Fase3.tscn
-│   ├── entities/           # player, skeleton, boss, boss_soul, bat
-│   ├── mechanics/          # flashlight_dummy, checkpoints, portal, espinhos_area, camera_intro_pan
-│   ├── platforms/          # falling_platform*, moving_platform*, plataforma
-│   ├── collectibles/       # coin
-│   └── ui/                 # main_menu, pause_menu, victory_screen, lifebar, deathscreen
+│   ├── levels/                   # Fase1.tscn, Fase2.tscn, Fase3.tscn
+│   ├── entities/                 # player, skeleton, boss, boss_soul, bat
+│   ├── mechanics/                # flashlight_dummy, checkpoints, portal, espinhos_area, camera_intro_pan
+│   ├── platforms/                # falling_platform*, moving_platform*, plataforma
+│   ├── collectibles/             # coin
+│   └── ui/                       # main_menu, pause_menu, victory_screen, lifebar, deathscreen
 └── scripts/
-    ├── core/               # AudioManager, GameState, LevelBase, camera_intro_pan, gpu_particles_2d
-    ├── levels/             # fase1, fase_2, fase_3 (herdam de LevelBase)
-    ├── player/             # player, flashlight_dummy
-    ├── enemies/            # boss, boss_soul, skeleton, bat, arena_boss, light_armor
-    ├── world/              # portal, checkpoint, coin, espinhos_area, plataformas, totem_pergunta
-    └── ui/                 # main_menu, pause_menu, victory_screen, hud, deathscreen
+    ├── core/                     # AudioManager, GameState, EffectsManager, LevelBase, camera_intro_pan, gpu_particles_2d
+    ├── levels/                   # fase1, fase_2, fase_3 (herdam de LevelBase)
+    ├── player/                   # player, flashlight_dummy
+    ├── enemies/                  # boss, boss_soul, skeleton, bat, arena_boss, light_armor
+    ├── world/                    # portal, checkpoint, coin, espinhos_area, plataformas, totem_pergunta, lore_shrine, level_decorator, fase2_decor, fase3_decor
+    └── ui/                       # main_menu, pause_menu, victory_screen, hud, deathscreen, upgrade_menu, theme_factory
 ```
 
 ## Requisitos
