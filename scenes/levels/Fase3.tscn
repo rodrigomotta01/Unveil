@@ -501,8 +501,8 @@ environment = SubResource("Environment_13wyk")
 
 [node name="DirectionalLight2D" type="DirectionalLight2D" parent="." unique_id=486517816]
 color = Color(0.9, 0.68, 0.76, 1)
-energy = 0.38
-blend_mode = 1
+energy = 0.32
+blend_mode = 0
 range_z_min = -2
 range_z_max = 10
 

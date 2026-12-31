@@ -178,6 +178,9 @@ func _build_visuals() -> void:
 	_altar_sprite.offset = Vector2(0.0, -40.0)
 	add_child(_altar_sprite)
 
+	# Technique 08: Static contact shadow grounded at the flat stone base (y = 0).
+	ContactShadow.attach_static(self, 58.0, 12.0, Vector2(0.0, 0.0), 0.60)
+
 	# Soft radial PointLight2D moonlit glow.
 	_halo_light = PointLight2D.new()
 	_halo_light.name = "ShrineLight"

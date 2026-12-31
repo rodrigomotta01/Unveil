@@ -85,6 +85,7 @@ var _sword_light_state: SwordLightState = SwordLightState.NONE
 var _sword_light_hold_elapsed: float = 0.0
 
 var _sprite_base_scale: Vector2 = Vector2(1.75, 1.75)
+var _shadow_base_scale: Vector2 = Vector2(0.06, 0.066)
 var _squash_tween: Tween = null
 var _was_grounded_physics: bool = true
 var _prev_velocity_y: float = 0.0
@@ -119,6 +120,9 @@ func _ready() -> void:
 	_base_collision_mask = collision_mask
 	if is_instance_valid(animated_sprite_2d):
 		_sprite_base_scale = animated_sprite_2d.scale
+	if is_instance_valid(shadow):
+		_shadow_base_scale = shadow.scale
+		shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	moedas = GameState.coins
 	max_health = GameState.get_player_max_health()
@@ -542,18 +546,28 @@ func _handle_platform_collisions() -> void:
 
 
 func _process(delta: float) -> void:
-	# Sombra projetada no chao
-	if ray.is_colliding():
+	# Sombra projetada no chao (Technique 08: escala mais larga e mais leve com a altura do pulo)
+	if is_instance_valid(shadow) and is_instance_valid(ray) and ray.is_colliding() and not is_dead:
 		var hit := ray.get_collision_point()
 		var normal := ray.get_collision_normal()
 
 		if normal.angle_to(Vector2.UP) < deg_to_rad(45):
-			shadow.global_position = Vector2(global_position.x, hit.y)
+			var altitude: float = maxf(0.0, hit.y - (global_position.y + 44.0))
+			var t: float = clampf(altitude / 210.0, 0.0, 1.0)
+			shadow.global_position = Vector2(
+				global_position.x + ContactShadow.LIGHT_OFFSET_X * (1.0 + t * 1.4),
+				hit.y + 1.0
+			)
 			shadow.rotation = normal.angle() + PI / 2
-			shadow.visible = true
+			shadow.scale = Vector2(
+				_shadow_base_scale.x * lerpf(1.0, 1.42, t),
+				_shadow_base_scale.y * lerpf(1.0, 1.18, t)
+			)
+			shadow.modulate = Color(0.42, 0.38, 0.62, 0.62 * pow(1.0 - t, 1.25))
+			shadow.visible = t < 0.99
 		else:
 			shadow.visible = false
-	else:
+	elif is_instance_valid(shadow):
 		shadow.visible = false
 
 	# Posicionamento da luz na ponta da katana durante o canal ou flip suave em repouso

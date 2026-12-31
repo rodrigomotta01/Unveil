@@ -42,31 +42,60 @@ enum VerticalDirection {
 
 
 # =========================
-# Indicador Runico Dinamico
+# Indicador Runico Pixel-Art (16x16 NEAREST)
 # =========================
 
-class _RuneIndicator extends Node2D:
-	var active: bool = false
-	var pulse_time: float = 0.0
+const RUNE_PATTERN: Array[String] = [
+	"................",
+	".......OO.......",
+	"......OSSO......",
+	".....OSLLSO.....",
+	"....OSLWWLSO....",
+	"...OSLWWWWLSO...",
+	"..OSLWWLLWWLSO..",
+	".OSLWWLWWLWWLSO.",
+	".OSLWWLWWLWWLSO.",
+	"..OSLWWLLWWLSO..",
+	"...OSLWWWWLSO...",
+	"....OSLWWLSO....",
+	".....OSLLSO.....",
+	"......OSSO......",
+	".......OO.......",
+	"................",
+]
 
-	func _draw() -> void:
-		var breath: float = 0.5 + 0.5 * sin(pulse_time * (7.5 if active else 2.6))
-		var alpha: float = lerpf(0.38, 0.72, breath) if not active else lerpf(0.75, 1.0, breath)
-		var core_col := Color(0.55, 0.94, 1.0, alpha) if active else Color(0.32, 0.72, 0.92, alpha)
-		var halo_col := Color(0.40, 0.88, 1.0, alpha * (0.45 if active else 0.22))
-		var radius: float = (9.5 + breath * 3.0) if active else (6.5 + breath * 1.6)
+static var _cached_rune_texture: Texture2D = null
 
-		# Halo suave + losango runico no centro da plataforma
-		draw_circle(Vector2.ZERO, radius, halo_col)
-		var s: float = (6.5 + breath * 1.2) if active else 4.8
-		var diamond := PackedVector2Array([
-			Vector2(0.0, -s * 1.25),
-			Vector2(s, 0.0),
-			Vector2(0.0, s * 1.25),
-			Vector2(-s, 0.0),
-		])
-		draw_colored_polygon(diamond, core_col)
-		draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), Color(0.88, 0.98, 1.0, alpha), 1.2)
+
+static func _get_rune_texture() -> Texture2D:
+	if _cached_rune_texture != null:
+		return _cached_rune_texture
+
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var col_outline := Color("#14192A")
+	var col_rim := Color("#6F8BB8")
+	var col_silver := Color("#DCEAF8")
+	var col_core := Color("#F8FBFF")
+	var col_clear := Color(0.0, 0.0, 0.0, 0.0)
+
+	for y: int in range(16):
+		var row: String = RUNE_PATTERN[y]
+		for x: int in range(16):
+			var ch: String = row.substr(x, 1)
+			match ch:
+				"O":
+					img.set_pixel(x, y, col_outline)
+				"S":
+					img.set_pixel(x, y, col_rim)
+				"L":
+					img.set_pixel(x, y, col_silver)
+				"W":
+					img.set_pixel(x, y, col_core)
+				_:
+					img.set_pixel(x, y, col_clear)
+
+	_cached_rune_texture = ImageTexture.create_from_image(img)
+	return _cached_rune_texture
 
 
 # =========================
@@ -85,7 +114,7 @@ var _pulse_time: float = 0.0
 
 var _platform_sprite: Sprite2D = null
 var _base_sprite_modulate: Color = Color.WHITE
-var _rune_indicator: _RuneIndicator = null
+var _rune_indicator: Sprite2D = null
 var _rune_light: PointLight2D = null
 
 
@@ -120,8 +149,11 @@ func _physics_process(_delta: float) -> void:
 
 
 func _setup_rune_visuals() -> void:
-	_rune_indicator = _RuneIndicator.new()
+	_rune_indicator = Sprite2D.new()
 	_rune_indicator.name = "RuneIndicator"
+	_rune_indicator.texture = _get_rune_texture()
+	_rune_indicator.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rune_indicator.centered = true
 	_rune_indicator.position = Vector2(0.0, -2.0)
 	_rune_indicator.z_index = 4
 	platform.add_child(_rune_indicator)
@@ -129,7 +161,7 @@ func _setup_rune_visuals() -> void:
 	_rune_light = PointLight2D.new()
 	_rune_light.name = "RuneLight"
 	_rune_light.position = Vector2(0.0, -2.0)
-	_rune_light.color = Color(0.38, 0.88, 1.0, 1.0)
+	_rune_light.color = Color("#DCEAF8")
 	_rune_light.energy = 0.4
 	_rune_light.texture = EffectsManager.get_radial_light_texture(128)
 	_rune_light.texture_scale = 1.45
@@ -144,9 +176,13 @@ func _update_rune_visuals() -> void:
 	var breath: float = 0.5 + 0.5 * sin(_pulse_time * (8.0 if active else 2.6))
 
 	if is_instance_valid(_rune_indicator):
-		_rune_indicator.active = active
-		_rune_indicator.pulse_time = _pulse_time
-		_rune_indicator.queue_redraw()
+		if active:
+			var sc: float = lerpf(1.05, 1.22, breath)
+			_rune_indicator.scale = Vector2(sc, sc)
+			_rune_indicator.modulate = Color(1.12, 1.22, 1.32, lerpf(0.86, 1.0, breath))
+		else:
+			_rune_indicator.scale = Vector2(0.95, 0.95)
+			_rune_indicator.modulate = Color(0.72, 0.84, 0.98, lerpf(0.46, 0.78, breath))
 
 	if is_instance_valid(_rune_light):
 		if active:

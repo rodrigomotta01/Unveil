@@ -16,6 +16,7 @@ var _bob_time: float = 0.0
 var _bob_phase: float = 0.0
 var _base_sprite_y: float = 0.0
 var _player_ref: Node2D = null
+var _contact_shadow: ContactShadow = null
 
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func _ready() -> void:
 		coin_light = animated_sprite_2d.get_node_or_null("PointLight2D") as PointLight2D
 	if is_instance_valid(coin_light):
 		coin_light.color = Color("#DCEAF8")
+	_contact_shadow = ContactShadow.attach_dynamic(self, 22.0, 7.0, 14.0, 0.44, 140.0)
 
 
 func _build_coin_id() -> String:
@@ -77,6 +79,9 @@ func _on_body_entered(body: Node2D) -> void:
 	_collected = true
 	set_deferred("monitoring", false)
 	set_process(false)
+	if is_instance_valid(_contact_shadow):
+		_contact_shadow.set_physics_process(false)
+		_contact_shadow.visible = false
 
 	var collected_now: bool = GameState.collect_coin(_coin_id, 1)
 	if "moedas" in body:

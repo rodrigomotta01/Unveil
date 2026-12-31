@@ -15,7 +15,7 @@ const TEX_DUNGEON_CASTLE_PATH: String = "res://assets/sprites/environment/Dungeo
 const COIN_SCENE_PATH: String = "res://scenes/collectibles/coin.tscn"
 const FOG_SHADER_PATH: String = "res://shaders/fog.gdshader"
 const VIGNETTE_SHADER_PATH: String = "res://shaders/vignette_atmosphere.gdshader"
-const FONT_GARAMOND_ITALIC_PATH: String = "res://assets/fonts/EBGaramond-Italic.ttf"
+const FONT_ONBOARDING_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 const COLOR_ONBOARDING_IVORY := Color(0.91, 0.86, 0.75, 0.92)
 
 # Exact pixel-measured regions in Village Props.png (1024x1024)
@@ -583,6 +583,10 @@ static func _add_atlas_prop(
 	spr.z_index = -1
 	parent.add_child(spr)
 
+	var shadow_w: float = clampf(region.size.x * 0.85, 22.0, 110.0)
+	var shadow_h: float = 10.0 / maxf(prop_scale.y, 0.5)
+	ContactShadow.attach_static(spr, shadow_w, shadow_h, Vector2(0.0, 0.0), 0.52)
+
 	runtime.grounded_entries.append({
 		"node": spr,
 		"y_offset": 1.0,
@@ -611,6 +615,10 @@ static func _add_full_prop(
 	spr.modulate = tint
 	spr.z_index = -1
 	parent.add_child(spr)
+
+	var shadow_w: float = clampf(tex.get_size().x * 0.85, 22.0, 110.0)
+	var shadow_h: float = 10.0 / maxf(prop_scale.y, 0.5)
+	ContactShadow.attach_static(spr, shadow_w, shadow_h, Vector2(0.0, 0.0), 0.52)
 
 	runtime.grounded_entries.append({
 		"node": spr,
@@ -724,6 +732,8 @@ static func _add_torch(
 
 	parent.add_child(holder)
 
+	ContactShadow.attach_static(holder, 46.0, 10.0, Vector2(0.0, 0.0), 0.52)
+
 	runtime.torch_lights.append({
 		"light": light,
 		"energy": light_energy,
@@ -763,8 +773,8 @@ static func _add_lore_shrine(
 
 
 static func _get_onboarding_font() -> Font:
-	if _cached_onboarding_font == null and ResourceLoader.exists(FONT_GARAMOND_ITALIC_PATH):
-		_cached_onboarding_font = load(FONT_GARAMOND_ITALIC_PATH) as Font
+	if _cached_onboarding_font == null and ResourceLoader.exists(FONT_ONBOARDING_PATH):
+		_cached_onboarding_font = load(FONT_ONBOARDING_PATH) as Font
 	return _cached_onboarding_font
 
 
@@ -792,6 +802,8 @@ static func _add_onboarding_sign(
 		post.scale = Vector2(1.1, 1.1)
 		post.modulate = Color(0.84, 0.82, 0.80, 0.95)
 		holder.add_child(post)
+
+	ContactShadow.attach_static(holder, 34.0, 10.0, Vector2(0.0, 0.0), 0.52)
 
 	var text_holder := Node2D.new()
 	text_holder.position = Vector2(0.0, -82.0)

@@ -1,7 +1,7 @@
 extends Node2D
 class_name CameraIntroPan
 
-const FONT_GARAMOND_ITALIC_PATH: String = "res://assets/fonts/EBGaramond-Italic.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 static var _cached_skip_font: Font = null
 
 @export var enabled: bool = true
@@ -113,6 +113,10 @@ func play() -> void:
 
 	if is_instance_valid(_return_camera):
 		_intro_camera.zoom = _return_camera.zoom
+		_intro_camera.limit_left = _return_camera.limit_left
+		_intro_camera.limit_right = _return_camera.limit_right
+		_intro_camera.limit_top = _return_camera.limit_top
+		_intro_camera.limit_bottom = _return_camera.limit_bottom
 
 	_intro_camera.global_position = _compute_end_position(_return_camera)
 	_intro_camera.enabled = true
@@ -190,8 +194,8 @@ func _is_skip_event(event: InputEvent) -> bool:
 
 func _show_skip_prompt() -> void:
 	_hide_skip_prompt(true)
-	if _cached_skip_font == null and ResourceLoader.exists(FONT_GARAMOND_ITALIC_PATH):
-		_cached_skip_font = load(FONT_GARAMOND_ITALIC_PATH) as Font
+	if _cached_skip_font == null and ResourceLoader.exists(FONT_PIXEL_PATH):
+		_cached_skip_font = load(FONT_PIXEL_PATH) as Font
 
 	_skip_layer = CanvasLayer.new()
 	_skip_layer.name = "IntroSkipPrompt"
@@ -207,6 +211,7 @@ func _show_skip_prompt() -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	label.offset_left = -220.0
 	label.offset_top = -52.0

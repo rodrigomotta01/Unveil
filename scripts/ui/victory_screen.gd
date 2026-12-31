@@ -142,7 +142,7 @@ func _apply_theme_and_data() -> void:
 	UnveilTheme.apply_text_shadow(title_label, 0.92, 2)
 
 	subtitle_label.text = "As sombras recuaram diante da luz que atravessou o véu."
-	UnveilTheme.apply_medieval_font(subtitle_label, 15, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(subtitle_label, 16, UnveilTheme.PARCHMENT_MUTED)
 	UnveilTheme.apply_text_shadow(subtitle_label, 0.78, 1)
 
 	# Wax Seal + Rank Final Plaque
@@ -186,11 +186,11 @@ func _apply_theme_and_data() -> void:
 	UnveilTheme.apply_body_font(card_header_label, 13, UnveilTheme.GK_GOLD_HOVER)
 	UnveilTheme.apply_text_shadow(card_header_label, 0.82, 1)
 
-	_populate_stats_grid(rank_str, rank_color)
+	_populate_stats_grid()
 
 	var total_upgrades: int = GameState.blade_level + GameState.lantern_level + GameState.vigor_level
 	var max_total_upgrades: int = GameState.MAX_UPGRADE_LEVEL * 3
-	upgrades_label.text = "Consagrações: %d/%d   (Lâmina %d  ·  Lente %d  ·  Vigor %d)" % [
+	upgrades_label.text = "Consagrações: %d/%d   (Lâmina %d  ·  Lanterna %d  ·  Vigor %d)" % [
 		total_upgrades,
 		max_total_upgrades,
 		GameState.blade_level,
@@ -208,7 +208,7 @@ func _apply_theme_and_data() -> void:
 	UnveilTheme.apply_iron_button(menu_button, false)
 
 
-func _populate_stats_grid(rank_str: String, rank_color: Color) -> void:
+func _populate_stats_grid() -> void:
 	for child: Node in stats_grid.get_children():
 		child.queue_free()
 
@@ -222,7 +222,7 @@ func _populate_stats_grid(rank_str: String, rank_color: Color) -> void:
 		["Lore", "%d / %d" % [GameState.get_discovered_lore_count(), GameState.TOTAL_LORE_ENTRIES], UnveilTheme.VEIL_SILVER],
 		["Abates", str(GameState.enemies_defeated), UnveilTheme.GK_IVORY],
 		["Combo Máximo", "x%d" % GameState.max_combo, UnveilTheme.TALLOW],
-		["Rank Final", rank_str, rank_color],
+		["Mortes", str(GameState.deaths_count), UnveilTheme.GK_IVORY],
 	]
 
 	for entry: Array in rows:

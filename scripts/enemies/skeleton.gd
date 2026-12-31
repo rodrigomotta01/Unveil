@@ -68,6 +68,7 @@ var is_attacking: bool = false
 
 var _player: CharacterBody2D = null
 var _light_armor: LightArmor = null
+var _contact_shadow: ContactShadow = null
 var _stunned_by_light: bool = false
 var _state_timer: float = 0.0
 var _attack_cooldown_timer: float = 0.0
@@ -96,6 +97,7 @@ func _ready() -> void:
 	_sprite_base_rotation = anim_sprite.rotation
 
 	_setup_light_armor()
+	_contact_shadow = ContactShadow.attach_dynamic(self, 34.0, 9.0, 49.0, 0.58, 160.0)
 	sword_area.body_entered.connect(_on_area_dano_espada_body_entered)
 	anim_sprite.animation_finished.connect(_on_animation_finished)
 	hitbox_espada_shape.disabled = true
@@ -533,6 +535,14 @@ func die() -> void:
 		$CollisionShape2D.set_deferred("disabled", true)
 	if is_instance_valid(_light_armor):
 		_light_armor.queue_free()
+	if is_instance_valid(_contact_shadow):
+		_contact_shadow.set_physics_process(false)
+		var shadow_tween := create_tween()
+		shadow_tween.tween_property(_contact_shadow, "modulate:a", 0.0, 0.25)
+		shadow_tween.tween_callback(func() -> void:
+			if is_instance_valid(_contact_shadow):
+				_contact_shadow.visible = false
+		)
 
 	if _has_anim("Die"):
 		anim_sprite.play("Die")

@@ -14,7 +14,7 @@ const TEX_VILLAGE_PROPS_PATH: String = "res://assets/sprites/environment/Village
 const TEX_DUNGEON_CASTLE_PATH: String = "res://assets/sprites/environment/DungeonCastle.png"
 const FOG_SHADER_PATH: String = "res://shaders/fog.gdshader"
 const VIGNETTE_SHADER_PATH: String = "res://shaders/vignette_atmosphere.gdshader"
-const FONT_GARAMOND_ITALIC_PATH: String = "res://assets/fonts/EBGaramond-Italic.ttf"
+const FONT_ONBOARDING_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 const COLOR_ONBOARDING_IVORY := Color(0.92, 0.86, 0.76, 0.94)
 
 # Measured regions in Village Props.png (1024x1024)
@@ -438,6 +438,8 @@ static func _add_continuous_column(
 		holder.add_child(spr)
 		local_y -= seg_height - 4.0
 
+	ContactShadow.attach_static(holder, clampf(region.size.x * col_scale * 0.9, 32.0, 96.0), 10.0, Vector2(0.0, 0.0), 0.52)
+
 	runtime.grounded_entries.append({
 		"node": holder,
 		"y_offset": 1.0,
@@ -491,6 +493,10 @@ static func _add_atlas_prop(
 	spr.modulate = tint
 	spr.z_index = -1
 	parent.add_child(spr)
+
+	var shadow_w: float = clampf(region.size.x * 0.85, 22.0, 110.0)
+	var shadow_h: float = 10.0 / maxf(prop_scale.y, 0.5)
+	ContactShadow.attach_static(spr, shadow_w, shadow_h, Vector2(0.0, 0.0), 0.52)
 
 	runtime.grounded_entries.append({
 		"node": spr,
@@ -578,6 +584,8 @@ static func _add_torch(
 
 	parent.add_child(holder)
 
+	ContactShadow.attach_static(holder, 46.0, 10.0, Vector2(0.0, 0.0), 0.52)
+
 	runtime.torch_lights.append({
 		"light": light,
 		"energy": light_energy,
@@ -592,7 +600,9 @@ static func _add_torch(
 
 
 static func _attach_coin_halos(level: Node2D) -> void:
-	var collectibles := level.get_node_or_null("Collectibles")
+	var collectibles := level.get_node_or_null("Coin")
+	if not is_instance_valid(collectibles):
+		collectibles = level.get_node_or_null("Collectibles")
 	if not is_instance_valid(collectibles):
 		return
 	var halo_tex: Texture2D = _get_radial_light_texture(level, 64)
@@ -632,8 +642,8 @@ static func _add_lore_shrine(
 
 
 static func _get_onboarding_font() -> Font:
-	if _cached_onboarding_font == null and ResourceLoader.exists(FONT_GARAMOND_ITALIC_PATH):
-		_cached_onboarding_font = load(FONT_GARAMOND_ITALIC_PATH) as Font
+	if _cached_onboarding_font == null and ResourceLoader.exists(FONT_ONBOARDING_PATH):
+		_cached_onboarding_font = load(FONT_ONBOARDING_PATH) as Font
 	return _cached_onboarding_font
 
 
@@ -661,6 +671,8 @@ static func _add_onboarding_sign(
 		post.scale = Vector2(1.1, 1.1)
 		post.modulate = Color(0.84, 0.78, 0.80, 0.95)
 		holder.add_child(post)
+
+	ContactShadow.attach_static(holder, 34.0, 10.0, Vector2(0.0, 0.0), 0.52)
 
 	var text_holder := Node2D.new()
 	text_holder.position = Vector2(0.0, -82.0)

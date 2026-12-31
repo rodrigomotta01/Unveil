@@ -218,7 +218,7 @@ func _apply_theme() -> void:
 	resume_button.text = "Continuar"
 	if is_instance_valid(_options_button):
 		_options_button.text = "Opções"
-	checkpoint_button.text = "Reiniciar Fase"
+	checkpoint_button.text = "Voltar ao Checkpoint"
 	menu_button.text = "Menu Principal"
 
 	var action_buttons: Array[Button] = [
@@ -249,7 +249,7 @@ func _apply_theme() -> void:
 	UnveilTheme.style_checkbox(flashes_check)
 
 	if is_instance_valid(hint_label):
-		hint_label.text = "[Esc] Continuar  ·  [Shift] Esquivar  ·  [RMB] Lanterna"
+		hint_label.text = "[Esc] Continuar · [Shift] Esquivar · [RMB] Luz · [U] Altar"
 		UnveilTheme.apply_body_font(hint_label, 11, UnveilTheme.PARCHMENT_MUTED)
 
 
@@ -325,7 +325,7 @@ func _refresh_summary() -> void:
 	if is_instance_valid(level_sub_label):
 		level_sub_label.text = GameState.get_level_display_name()
 	if is_instance_valid(upgrades_label):
-		upgrades_label.text = "Lâmina %d/%d · Lente %d/%d · Vigor %d/%d\nFragmentos: %d  ·  Lore: %d/%d" % [
+		upgrades_label.text = "Lâmina %d/%d · Lanterna %d/%d · Vigor %d/%d\nFragmentos: %d  ·  Lore: %d/%d" % [
 			GameState.blade_level,
 			GameState.MAX_UPGRADE_LEVEL,
 			GameState.lantern_level,

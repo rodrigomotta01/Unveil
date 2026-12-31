@@ -53,6 +53,7 @@ var is_hurt: bool = false
 
 var _player: CharacterBody2D = null
 var _light_armor: LightArmor = null
+var _contact_shadow: ContactShadow = null
 var _stunned_by_light: bool = false
 var _state_timer: float = 0.0
 var _attack_timer: float = 0.0
@@ -69,6 +70,7 @@ func _ready() -> void:
 	current_health = max_health
 	_bob_time = randf() * TAU
 	_setup_light_armor()
+	_contact_shadow = ContactShadow.attach_dynamic(self, 28.0, 8.0, 10.0, 0.48, 280.0)
 
 	anim_sprite.animation_finished.connect(_on_animation_finished)
 	if is_instance_valid(hit_area):
@@ -426,6 +428,9 @@ func die() -> void:
 		hit_area.set_deferred("monitoring", false)
 	if is_instance_valid(_light_armor):
 		_light_armor.queue_free()
+	if is_instance_valid(_contact_shadow):
+		_contact_shadow.set_physics_process(false)
+		_contact_shadow.visible = false
 
 	if _has_anim("Die"):
 		anim_sprite.play("Die")

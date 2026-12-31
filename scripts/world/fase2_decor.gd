@@ -13,7 +13,7 @@ const TEX_VILLAGE_PROPS_PATH: String = "res://assets/sprites/environment/Village
 const TEX_DUNGEON_CASTLE_PATH: String = "res://assets/sprites/environment/DungeonCastle.png"
 const FOG_SHADER_PATH: String = "res://shaders/fog.gdshader"
 const VIGNETTE_SHADER_PATH: String = "res://shaders/vignette_atmosphere.gdshader"
-const FONT_GARAMOND_ITALIC_PATH: String = "res://assets/fonts/EBGaramond-Italic.ttf"
+const FONT_ONBOARDING_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 const COLOR_ONBOARDING_IVORY := Color(0.92, 0.88, 0.80, 0.94)
 
 # Measured regions in Village Props.png (1024x1024)
@@ -122,11 +122,11 @@ class RuinsAtmosphereRuntime extends Node:
 			ambient_emitter.global_position = _get_focus_position() + Vector2(0.0, -24.0)
 
 		if is_instance_valid(vignette_material):
+			if is_instance_valid(player_ref) and "health" in player_ref:
+				var hp: int = int(player_ref.get("health"))
+				_low_health_target = 1.0 if hp == 1 else 0.0
 			_low_health_current = lerpf(_low_health_current, _low_health_target, minf(1.0, delta * 5.0))
-			var pulse: float = 0.0
-			if _low_health_current > 0.01 and not calm:
-				pulse = 0.16 * (0.5 + 0.5 * sin(_time * 5.2)) * _low_health_current
-			vignette_material.set_shader_parameter("low_health_weight", clampf(_low_health_current + pulse, 0.0, 1.0))
+			vignette_material.set_shader_parameter("low_health_pulse", _low_health_current)
 
 		if is_instance_valid(player_ref):
 			var ppos: Vector2 = player_ref.global_position
@@ -143,9 +143,14 @@ class RuinsAtmosphereRuntime extends Node:
 		_low_health_target = 1.0 if (health > 0 and health <= 1) else 0.0
 
 	func _sync_accessibility() -> void:
-		if is_instance_valid(vignette_material) and is_instance_valid(_game_state):
-			var hc: bool = bool(_game_state.get("high_contrast_mode"))
-			vignette_material.set_shader_parameter("vignette_strength", 0.18 if hc else 0.28)
+		if is_instance_valid(vignette_material):
+			vignette_material.set_shader_parameter(
+				"reduced_motion",
+				1.0 if _is_reduced_flashes() else 0.0
+			)
+			if is_instance_valid(_game_state) and "high_contrast_mode" in _game_state:
+				var hc: bool = bool(_game_state.get("high_contrast_mode"))
+				vignette_material.set_shader_parameter("vignette_strength", 0.18 if hc else 0.28)
 
 	func _is_reduced_flashes() -> bool:
 		return is_instance_valid(_game_state) and bool(_game_state.get("reduced_flashes"))
@@ -358,6 +363,8 @@ static func _add_continuous_column(
 		holder.add_child(spr)
 		local_y -= seg_h - 4.0
 
+	ContactShadow.attach_static(holder, clampf(region.size.x * col_scale * 0.9, 32.0, 96.0), 10.0, Vector2(0.0, 0.0), 0.52)
+
 	runtime.grounded_entries.append({
 		"node": holder,
 		"y_offset": 1.0,
@@ -408,6 +415,11 @@ static func _add_atlas_prop(
 	spr.modulate = tint
 	spr.z_index = -1
 	root.add_child(spr)
+
+	var shadow_w: float = clampf(region.size.x * 0.85, 22.0, 110.0)
+	var shadow_h: float = 10.0 / maxf(scale_vec.y, 0.5)
+	ContactShadow.attach_static(spr, shadow_w, shadow_h, Vector2(0.0, 0.0), 0.52)
+
 	runtime.grounded_entries.append({
 		"node": spr,
 		"y_offset": 1.0,
@@ -425,13 +437,13 @@ static func _get_torch_sprite_frames() -> SpriteFrames:
 	frames.set_animation_speed("burn", 14.0)
 	var sheet: Texture2D = load(TEX_TORCH_FLAME_PATH) as Texture2D
 	if sheet != null:
-		var cell_w: int = int(sheet.get_width() / 6)
-		var cell_h: int = int(sheet.get_height() / 4)
-		for row: int in range(4):
+		# TX FX Torch Flame.png is 128x128 arranged in a 6x6 cell grid (21x21 cells).
+		# Rows 1..4 contain the continuous lively burning loop (24 frames).
+		for row: int in range(1, 5):
 			for col: int in range(6):
 				var atlas := AtlasTexture.new()
 				atlas.atlas = sheet
-				atlas.region = Rect2(col * cell_w, row * cell_h, cell_w, cell_h)
+				atlas.region = Rect2(float(col * 21), float(row * 21 + 2), 21.0, 21.0)
 				frames.add_frame("burn", atlas)
 	_cached_torch_frames = frames
 	return frames
@@ -463,6 +475,8 @@ static func _add_torch(
 		brazier.scale = Vector2(1.18, 1.18)
 		brazier.modulate = Color(0.84, 0.80, 0.96, 1.0)
 		holder.add_child(brazier)
+
+	ContactShadow.attach_static(holder, 46.0, 10.0, Vector2(0.0, 0.0), 0.52)
 
 	var flame := AnimatedSprite2D.new()
 	flame.sprite_frames = _get_torch_sprite_frames()
@@ -545,8 +559,8 @@ static func _add_lore_shrine(
 
 
 static func _get_onboarding_font() -> Font:
-	if _cached_onboarding_font == null:
-		_cached_onboarding_font = load(FONT_GARAMOND_ITALIC_PATH) as Font
+	if _cached_onboarding_font == null and ResourceLoader.exists(FONT_ONBOARDING_PATH):
+		_cached_onboarding_font = load(FONT_ONBOARDING_PATH) as Font
 	return _cached_onboarding_font
 
 
@@ -573,6 +587,8 @@ static func _add_onboarding_sign(
 		post.scale = Vector2(1.2, 1.2)
 		post.modulate = Color(0.84, 0.80, 0.94, 0.95)
 		holder.add_child(post)
+
+	ContactShadow.attach_static(holder, 34.0, 10.0, Vector2(0.0, 0.0), 0.52)
 
 	var lbl := Label.new()
 	lbl.text = text
@@ -609,7 +625,7 @@ static func _add_fog_band(
 	size: Vector2,
 	tint: Color,
 	speed: float,
-	density: float
+	scale_val: float
 ) -> void:
 	var fog_shader: Shader = load(FOG_SHADER_PATH) as Shader
 	if fog_shader == null:
@@ -618,7 +634,9 @@ static func _add_fog_band(
 	mat.shader = fog_shader
 	mat.set_shader_parameter("fog_color", tint)
 	mat.set_shader_parameter("speed", speed)
-	mat.set_shader_parameter("density", density)
+	mat.set_shader_parameter("scale", scale_val)
+	mat.set_shader_parameter("density", 1.0)
+	mat.set_shader_parameter("softness", 0.50)
 
 	var rect := ColorRect.new()
 	rect.position = pos
@@ -670,19 +688,28 @@ static func _mount_vignette(level: Node2D, tint: Color, strength: float) -> Shad
 	var shader: Shader = load(VIGNETTE_SHADER_PATH) as Shader
 	if shader == null:
 		return null
+
+	var gs: Node = level.get_node_or_null("/root/GameState")
+	var reduced: bool = is_instance_valid(gs) and "reduced_flashes" in gs and bool(gs.get("reduced_flashes"))
+
 	var canvas := CanvasLayer.new()
-	canvas.name = "AtmosphereVignette"
-	canvas.layer = 1
+	canvas.name = "AtmosphericVignetteLayer"
+	canvas.layer = 5
 	level.add_child(canvas)
 
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
-	mat.set_shader_parameter("tint_color", tint)
+	mat.set_shader_parameter("biome_tint", tint)
 	mat.set_shader_parameter("vignette_strength", strength)
-	mat.set_shader_parameter("low_health_weight", 0.0)
+	mat.set_shader_parameter("vignette_radius", 0.78)
+	mat.set_shader_parameter("vignette_softness", 0.52)
+	mat.set_shader_parameter("low_health_pulse", 0.0)
+	mat.set_shader_parameter("reduced_motion", 1.0 if reduced else 0.0)
 
 	var rect := ColorRect.new()
+	rect.name = "VignetteRect"
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.color = Color.WHITE
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.material = mat
 	canvas.add_child(rect)

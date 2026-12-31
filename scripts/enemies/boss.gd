@@ -112,6 +112,7 @@ var _base_sprite_pos: Vector2 = Vector2.ZERO
 
 var _aim_line: Line2D = null
 var _phase2_aura_light: PointLight2D = null
+var _contact_shadow: ContactShadow = null
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hitbox_ataque_shape: CollisionShape2D = $HitboxAtaque/CollisionShape2D
@@ -132,6 +133,7 @@ func _ready() -> void:
 
 	_setup_boss_armor()
 	_setup_visual_helpers()
+	_contact_shadow = ContactShadow.attach_dynamic(self, 78.0, 16.0, 38.0, 0.62, 320.0)
 	_resolve_arena_bounds()
 
 	area_ataque_detect.body_entered.connect(_on_area_ataque_detect_body_entered)
@@ -909,6 +911,9 @@ func die() -> void:
 		$CollisionShape2D.set_deferred("disabled", true)
 	if is_instance_valid(_light_armor):
 		_light_armor.queue_free()
+	if is_instance_valid(_contact_shadow):
+		_contact_shadow.set_physics_process(false)
+		_contact_shadow.visible = false
 
 	var arena := get_tree().get_first_node_in_group("boss_arena")
 	if not is_instance_valid(arena):

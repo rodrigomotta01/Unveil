@@ -1,7 +1,7 @@
 extends Node2D
 
 const LIT_LIGHT_ENERGY: float = 2.2
-const FONT_GARAMOND_PATH: String = "res://assets/fonts/EBGaramond.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 
 static var _cached_hint_font: Font = null
 
@@ -28,6 +28,7 @@ func _ready() -> void:
 		key_prompt.visible = false
 		key_prompt.modulate.a = 0.0
 
+	ContactShadow.attach_static(self, 56.0, 12.0, Vector2(0.0, 68.0), 0.56)
 	_build_contextual_hint()
 
 	if _is_activated:
@@ -61,15 +62,16 @@ func _build_checkpoint_id() -> String:
 
 
 func _build_contextual_hint() -> void:
-	if _cached_hint_font == null and ResourceLoader.exists(FONT_GARAMOND_PATH):
-		_cached_hint_font = load(FONT_GARAMOND_PATH) as Font
+	if _cached_hint_font == null and ResourceLoader.exists(FONT_PIXEL_PATH):
+		_cached_hint_font = load(FONT_PIXEL_PATH) as Font
 
 	_hint_label = Label.new()
 	_hint_label.name = "ContextualHint"
-	_hint_label.text = "[E]"
+	_hint_label.text = "[E] · [U] Altar"
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if _cached_hint_font != null:
 		_hint_label.add_theme_font_override("font", _cached_hint_font)
 	_hint_label.add_theme_font_size_override("font_size", 14)
@@ -79,8 +81,8 @@ func _build_contextual_hint() -> void:
 	_hint_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.02, 0.78))
 	_hint_label.add_theme_constant_override("shadow_offset_x", 1)
 	_hint_label.add_theme_constant_override("shadow_offset_y", 2)
-	_hint_label.size = Vector2(60.0, 24.0)
-	_hint_label.position = Vector2(-30.0, -118.0)
+	_hint_label.size = Vector2(160.0, 24.0)
+	_hint_label.position = Vector2(-80.0, -118.0)
 	_hint_label.z_index = 25
 	_hint_label.visible = false
 	_hint_label.modulate.a = 0.0
@@ -171,25 +173,17 @@ func _set_prompt_visible(show_prompt: bool) -> void:
 	if _prompt_tween != null and _prompt_tween.is_running():
 		_prompt_tween.kill()
 
-	if show_prompt:
-		if is_instance_valid(key_prompt):
-			key_prompt.visible = true
-		if is_instance_valid(_hint_label):
-			_hint_label.visible = true
+	if show_prompt and is_instance_valid(_hint_label):
+		_hint_label.visible = true
 
 	_prompt_tween = create_tween()
-	_prompt_tween.set_parallel(true)
 	_prompt_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var target_alpha: float = 1.0 if show_prompt else 0.0
-	if is_instance_valid(key_prompt):
-		_prompt_tween.tween_property(key_prompt, "modulate:a", target_alpha, 0.25)
 	if is_instance_valid(_hint_label):
 		_prompt_tween.tween_property(_hint_label, "modulate:a", target_alpha, 0.25)
 
 	if not show_prompt:
 		_prompt_tween.chain().tween_callback(func() -> void:
-			if is_instance_valid(key_prompt):
-				key_prompt.visible = false
 			if is_instance_valid(_hint_label):
 				_hint_label.visible = false
 		)

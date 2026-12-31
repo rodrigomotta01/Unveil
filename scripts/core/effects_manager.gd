@@ -18,7 +18,7 @@ const MAX_SHAKE_OFFSET_X: float = 14.0
 const MAX_SHAKE_OFFSET_Y: float = 12.0
 const DEFAULT_TRAUMA_DECAY: float = 2.6
 const SHAKE_FREQUENCY: float = 42.0
-const FONT_CINZEL_PATH: String = "res://assets/fonts/Cinzel.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 const VFX_SHIELD_BREAK_PATH: String = "res://assets/sprites/ui/gothic/vfx_shield_break.png"
 
 var _overlay_layer: CanvasLayer = null
@@ -53,6 +53,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	cancel_hitstop()
 	reset_shake()
+	ContactShadow.clear_cache()
 
 
 func _process(delta: float) -> void:
@@ -164,6 +165,7 @@ func spawn_floating_text(world_pos: Vector2, text: String, color: Color = Color.
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if _floating_text_font != null:
 		label.add_theme_font_override("font", _floating_text_font)
 	label.add_theme_font_size_override("font_size", 14)
@@ -475,8 +477,8 @@ func _setup_shared_resources() -> void:
 		Color(1.0, 1.0, 1.0, 0.85),
 		Color(1.0, 1.0, 1.0, 0.0),
 	])
-	if ResourceLoader.exists(FONT_CINZEL_PATH):
-		_floating_text_font = load(FONT_CINZEL_PATH) as Font
+	if ResourceLoader.exists(FONT_PIXEL_PATH):
+		_floating_text_font = load(FONT_PIXEL_PATH) as Font
 	if ResourceLoader.exists(VFX_SHIELD_BREAK_PATH):
 		_shield_break_texture = load(VFX_SHIELD_BREAK_PATH) as Texture2D
 

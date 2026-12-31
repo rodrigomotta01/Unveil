@@ -480,8 +480,8 @@ environment = SubResource("Environment_ruins")
 
 [node name="DirectionalLight2D" type="DirectionalLight2D" parent="." unique_id=1652224803]
 color = Color(0.74, 0.7, 0.94, 1)
-energy = 0.36
-blend_mode = 1
+energy = 0.3
+blend_mode = 0
 range_z_min = -2
 range_z_max = 10
 
