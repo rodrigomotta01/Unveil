@@ -14,7 +14,11 @@ const TEX_VILLAGE_PROPS_PATH: String = "res://assets/sprites/environment/Village
 const TEX_DUNGEON_CASTLE_PATH: String = "res://assets/sprites/environment/DungeonCastle.png"
 const FOG_SHADER_PATH: String = "res://shaders/fog.gdshader"
 const VIGNETTE_SHADER_PATH: String = "res://shaders/vignette_atmosphere.gdshader"
-const FONT_ONBOARDING_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const TEX_BG_SKY_PATH: String = "res://assets/backgrounds/Background-fase3/sanctuary_sky.png"
+const TEX_BG_CATHEDRAL_PATH: String = "res://assets/backgrounds/Background-fase3/sanctuary_cathedral.png"
+const TEX_BG_MID_ARCHES_PATH: String = "res://assets/backgrounds/Background-fase3/sanctuary_mid_arches.png"
+const TEX_BG_NEAR_PILLARS_PATH: String = "res://assets/backgrounds/Background-fase3/sanctuary_near_pillars.png"
+const FONT_ONBOARDING_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 const COLOR_ONBOARDING_IVORY := Color(0.92, 0.86, 0.76, 0.94)
 
 # Measured regions in Village Props.png (1024x1024)
@@ -36,11 +40,13 @@ const DC_KNIGHT_STATUE := Rect2(0, 412, 32, 36)
 
 static var _cached_torch_frames: SpriteFrames = null
 static var _cached_onboarding_font: Font = null
+static var _cached_pixel_tex: Texture2D = null
 
 
 static func clear_caches() -> void:
 	_cached_torch_frames = null
 	_cached_onboarding_font = null
+	_cached_pixel_tex = null
 
 
 ## Lightweight runtime controller for torch flicker, proximity onboarding hints,
@@ -50,6 +56,7 @@ class SanctuaryAtmosphereRuntime extends Node:
 	var torch_lights: Array[Dictionary] = []
 	var hint_entries: Array[Dictionary] = []
 	var ambient_emitter: CPUParticles2D = null
+	var ash_emitter: CPUParticles2D = null
 	var vignette_material: ShaderMaterial = null
 	var player_ref: Node2D = null
 
@@ -121,14 +128,18 @@ class SanctuaryAtmosphereRuntime extends Node:
 				continue
 			var base_e: float = float(item.get("energy", 1.0))
 			var phase: float = float(item.get("phase", 0.0))
+			var amp: float = float(item.get("amp", 1.0))
 			if calm:
 				light.energy = base_e
 			else:
-				var flick: float = sin(_time * 7.1 + phase) * 0.08 + sin(_time * 13.3 + phase * 1.6) * 0.05
+				var flick: float = (sin(_time * 7.1 + phase) * 0.08 + sin(_time * 13.3 + phase * 1.6) * 0.05) * amp
 				light.energy = maxf(0.28, base_e + flick)
 
+		var focus: Vector2 = _get_focus_position() + Vector2(0.0, -24.0)
 		if is_instance_valid(ambient_emitter):
-			ambient_emitter.global_position = _get_focus_position() + Vector2(0.0, -24.0)
+			ambient_emitter.global_position = focus
+		if is_instance_valid(ash_emitter):
+			ash_emitter.global_position = focus
 
 		if not hint_entries.is_empty() and is_instance_valid(player_ref):
 			for h: Dictionary in hint_entries:
@@ -180,6 +191,8 @@ class SanctuaryAtmosphereRuntime extends Node:
 static func decorate(level: Node2D) -> void:
 	if not is_instance_valid(level) or level.get_node_or_null("LevelDecorations") != null:
 		return
+
+	_mount_sanctuary_parallax_bg(level)
 
 	var root := Node2D.new()
 	root.name = "LevelDecorations"
@@ -321,6 +334,31 @@ static func decorate(level: Node2D) -> void:
 			float(j) * 2.13
 		)
 
+	# Intentional flickering warm crimson-amber braziers, altar candle glows & stained-glass moonlight pools
+	var sanctuary_accent_lights: Array[Dictionary] = [
+		{"pos": Vector2(316, 412), "color": Color(1.0, 0.76, 0.42, 1.0), "energy": 1.08, "scale": 2.8, "amp": 1.1},
+		{"pos": Vector2(720, 276), "color": Color(1.0, 0.56, 0.34, 1.0), "energy": 1.06, "scale": 2.9, "amp": 1.15},
+		{"pos": Vector2(1184, 340), "color": Color(1.0, 0.62, 0.72, 1.0), "energy": 0.86, "scale": 3.2, "amp": 0.75},
+		{"pos": Vector2(1600, 252), "color": Color(1.0, 0.78, 0.44, 1.0), "energy": 1.12, "scale": 3.0, "amp": 1.1},
+		{"pos": Vector2(2048, 456), "color": Color(1.0, 0.84, 0.48, 1.0), "energy": 1.22, "scale": 3.4, "amp": 0.95},
+		{"pos": Vector2(2320, 392), "color": Color(1.0, 0.54, 0.32, 1.0), "energy": 1.18, "scale": 3.4, "amp": 1.2},
+		{"pos": Vector2(2760, 290), "color": Color(1.0, 0.66, 0.76, 1.0), "energy": 0.82, "scale": 3.3, "amp": 0.75},
+		{"pos": Vector2(3104, 416), "color": Color(1.0, 0.60, 0.36, 1.0), "energy": 1.24, "scale": 3.8, "amp": 1.15},
+		{"pos": Vector2(3460, 290), "color": Color(1.0, 0.66, 0.76, 1.0), "energy": 0.82, "scale": 3.3, "amp": 0.75},
+	]
+	for k: int in range(sanctuary_accent_lights.size()):
+		var al: Dictionary = sanctuary_accent_lights[k]
+		_add_accent_light(
+			root,
+			runtime,
+			al["pos"] as Vector2,
+			al["color"] as Color,
+			float(al["energy"]),
+			float(al["scale"]),
+			float(k) * 1.37 + 0.5,
+			float(al["amp"])
+		)
+
 	var sanctuary_moonbeam := Color(1.0, 0.70, 0.78, 1.0)
 	for mb: Dictionary in [
 		{"pos": Vector2(316, 290), "energy": 0.52, "scale": Vector2(1.7, 3.4), "rot": 0.16},
@@ -336,23 +374,15 @@ static func decorate(level: Node2D) -> void:
 	_attach_coin_halos(level)
 
 	# ==========================================================================
-	# 5. LORE SHRINES #5 & #6 (COMPLETING 6/6 LORE — PRESERVING EXACT IDS!)
+	# 5. LORE SHRINE (3/3 — STRICTLY 1 GROUNDED ALTAR PER STAGE)
 	# ==========================================================================
 	_add_lore_shrine(
 		root,
 		runtime,
 		Vector2(316, 448),
-		"lore_05_sanctuary",
+		"lore_03",
 		"O Pacto do Guardião",
 		"O Primeiro Ceifador selou seu juramento com sangue de eclipse: manter a noite eterna até que uma luz digna rompesse o Véu."
-	)
-	_add_lore_shrine(
-		root,
-		runtime,
-		Vector2(1600, 288),
-		"lore_06_veil_heart",
-		"A Última Chama",
-		"Cada fragmento lunar reacende a alvorada. Além da capela aguarda o Guardião — erga sua lanterna e devolva o dia ao mundo."
 	)
 
 	# ==========================================================================
@@ -363,16 +393,31 @@ static func decorate(level: Node2D) -> void:
 	_add_fog_band(root, Vector2(2368, 388), Vector2(1472, 160), Color(0.80, 0.24, 0.38, 0.24), 0.020, 2.6)
 
 	# ==========================================================================
-	# 7. RISING CRIMSON EMBERS & CINEMATIC ATMOSPHERIC VIGNETTE
+	# 7. RISING CRIMSON-GOLD EMBERS (ADDITIVE) + DARK ASH MOTES & VIGNETTE
 	# ==========================================================================
 	runtime.ambient_emitter = _create_ambient_particles(
 		root,
-		38,
-		Color(1.0, 0.46, 0.28, 0.92),
-		Vector2(14.0, -34.0),
-		18.0,
-		42.0,
-		3.0
+		"SanctuaryEmbers",
+		36,
+		Color(1.0, 0.62, 0.26, 0.78),
+		Color(0.92, 0.24, 0.20, 0.56),
+		Vector2(10.0, -24.0),
+		12.0,
+		28.0,
+		1.5,
+		true
+	)
+	runtime.ash_emitter = _create_ambient_particles(
+		root,
+		"SanctuaryAshMotes",
+		28,
+		Color(0.32, 0.22, 0.28, 0.46),
+		Color(0.18, 0.12, 0.16, 0.34),
+		Vector2(14.0, -8.0),
+		6.0,
+		16.0,
+		1.5,
+		false
 	)
 	runtime.vignette_material = _mount_vignette(level, Color(0.14, 0.03, 0.06, 1.0), 0.28)
 
@@ -380,6 +425,109 @@ static func decorate(level: Node2D) -> void:
 # ==============================================================================
 # INTERNAL HELPERS
 # ==============================================================================
+
+static func _mount_sanctuary_parallax_bg(level: Node2D) -> void:
+	if level.get_node_or_null("SanctuaryParallaxBG") != null:
+		return
+
+	# Hide legacy single-layer Node2D ParallaxBackground in Fase3.tscn so the new 4-layer BG shines cleanly
+	var legacy_bg: Node2D = level.get_node_or_null("ParallaxBackground") as Node2D
+	if is_instance_valid(legacy_bg):
+		legacy_bg.visible = false
+
+	var pbg := ParallaxBackground.new()
+	pbg.name = "SanctuaryParallaxBG"
+	pbg.layer = -10
+	pbg.scroll_ignore_camera_zoom = true
+
+	var layer_specs: Array[Dictionary] = [
+		{
+			"name": "Layer1_Sky",
+			"path": TEX_BG_SKY_PATH,
+			"motion_scale": Vector2(0.05, 0.02),
+			"tint": Color(0.96, 0.92, 0.94, 1.0),
+		},
+		{
+			"name": "Layer2_Cathedral",
+			"path": TEX_BG_CATHEDRAL_PATH,
+			"motion_scale": Vector2(0.18, 0.05),
+			"tint": Color(0.94, 0.84, 0.90, 0.45),
+		},
+		{
+			"name": "Layer3_MidArches",
+			"path": TEX_BG_MID_ARCHES_PATH,
+			"motion_scale": Vector2(0.36, 0.08),
+			"tint": Color(0.96, 0.90, 0.94, 0.88),
+		},
+		{
+			"name": "Layer4_NearPillars",
+			"path": TEX_BG_NEAR_PILLARS_PATH,
+			"motion_scale": Vector2(0.60, 0.12),
+			"tint": Color(0.94, 0.88, 0.92, 0.92),
+		},
+	]
+
+	for spec: Dictionary in layer_specs:
+		var tex: Texture2D = load(String(spec["path"])) as Texture2D
+		if tex == null:
+			continue
+		var layer := ParallaxLayer.new()
+		layer.name = String(spec["name"])
+		layer.motion_scale = spec["motion_scale"] as Vector2
+		layer.motion_mirroring = Vector2(1280.0, 0.0)
+
+		var spr := Sprite2D.new()
+		spr.name = "LayerSprite"
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = false
+		spr.position = Vector2(0.0, -36.0)
+		spr.scale = Vector2(2.0, 2.0)
+		spr.modulate = spec["tint"] as Color
+		layer.add_child(spr)
+		pbg.add_child(layer)
+
+	level.add_child(pbg)
+
+
+static func _add_accent_light(
+	parent: Node2D,
+	runtime: SanctuaryAtmosphereRuntime,
+	pos: Vector2,
+	light_color: Color,
+	light_energy: float,
+	light_scale: float,
+	phase: float,
+	flicker_amp: float = 1.0
+) -> PointLight2D:
+	var light := PointLight2D.new()
+	light.name = "SanctuaryAccentLight"
+	light.position = pos
+	light.texture = _get_radial_light_texture(parent, 128)
+	light.color = light_color
+	light.energy = light_energy
+	light.texture_scale = light_scale
+	light.range_z_min = -4
+	light.range_z_max = 6
+	light.shadow_enabled = false
+	parent.add_child(light)
+	runtime.torch_lights.append({
+		"light": light,
+		"energy": light_energy,
+		"phase": phase,
+		"amp": flicker_amp,
+	})
+	return light
+
+
+static func _get_pixel_square_texture(size: int = 2) -> Texture2D:
+	if _cached_pixel_tex != null:
+		return _cached_pixel_tex
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	_cached_pixel_tex = ImageTexture.create_from_image(img)
+	return _cached_pixel_tex
+
 
 static func _get_autoload(context_node: Node, autoload_name: String) -> Node:
 	if not is_instance_valid(context_node):
@@ -754,37 +902,45 @@ static func _add_fog_band(
 
 static func _create_ambient_particles(
 	parent: Node2D,
+	emitter_name: String,
 	amount: int,
-	particle_color: Color,
+	start_color: Color,
+	end_color: Color,
 	gravity_vec: Vector2,
 	vel_min: float,
 	vel_max: float,
-	max_size: float
+	max_size: float,
+	additive: bool = false
 ) -> CPUParticles2D:
 	var particles := CPUParticles2D.new()
-	particles.name = "SanctuaryEmbers"
+	particles.name = emitter_name
 	particles.z_index = 2
+	particles.texture = _get_pixel_square_texture(2)
+	particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if additive:
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		particles.material = mat
 	particles.amount = amount
-	particles.lifetime = 3.4
-	particles.preprocess = 1.6
+	particles.lifetime = 4.4 if additive else 5.8
+	particles.preprocess = 2.0
 	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	particles.emission_rect_extents = Vector2(720.0, 340.0)
+	particles.emission_rect_extents = Vector2(700.0, 340.0)
 	particles.direction = Vector2(0.25, -1.0).normalized()
-	particles.spread = 85.0
+	particles.spread = 75.0 if additive else 105.0
 	particles.gravity = gravity_vec
 	particles.initial_velocity_min = vel_min
 	particles.initial_velocity_max = vel_max
-	particles.scale_amount_min = maxf(1.2, max_size * 0.5)
+	particles.scale_amount_min = 1.0
 	particles.scale_amount_max = max_size
-	particles.color = particle_color
 
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.78, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.76, 1.0])
 	grad.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 0.0),
-		Color(1.0, 1.0, 1.0, 0.92),
-		Color(1.0, 1.0, 1.0, 0.75),
-		Color(1.0, 1.0, 1.0, 0.0),
+		Color(start_color.r, start_color.g, start_color.b, 0.0),
+		start_color,
+		end_color,
+		Color(end_color.r, end_color.g, end_color.b, 0.0),
 	])
 	particles.color_ramp = grad
 

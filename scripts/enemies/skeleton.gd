@@ -86,6 +86,7 @@ var _body_center_x: float = -6.0
 var _cliff_ray_base_pos_x: float = 23.0
 var _hitbox_base_pos_x: float = 45.0
 var _sprite_base_rotation: float = 0.0
+var _hit_flash_tween: Tween = null
 
 
 func _ready() -> void:
@@ -326,13 +327,8 @@ func _process_windup(delta: float) -> void:
 	var total: float = heavy_windup_duration if _is_heavy_attack else windup_duration
 	var progress: float = 1.0 - clampf(_state_timer / maxf(total, 0.01), 0.0, 1.0)
 
-	# Telegraph visual: lean back slightly + amber/crimson glow pulse
+	# Subtle physical lean-back telegraph (keeps clean bone-white sprite color)
 	anim_sprite.rotation = _sprite_base_rotation - float(direction) * deg_to_rad(10.0 * progress)
-	var pulse: float = 0.5 + 0.5 * sin(progress * PI * 3.0)
-	if _is_heavy_attack:
-		anim_sprite.modulate = Color(1.5 + 0.55 * pulse, 0.62 - 0.15 * pulse, 0.35, 1.0)
-	else:
-		anim_sprite.modulate = Color(1.38 + 0.32 * pulse, 0.82, 0.48, 1.0)
 
 	if _state_timer <= 0.0:
 		_enter_state(State.ATTACK)
@@ -369,7 +365,6 @@ func _process_stagger(delta: float) -> void:
 	_state_timer -= delta
 	_stagger_wobble += delta
 	anim_sprite.rotation = _sprite_base_rotation + sin(_stagger_wobble * 22.0) * deg_to_rad(7.0)
-	anim_sprite.modulate = Color(1.15, 1.08, 0.78, 1.0)
 
 	if _state_timer <= 0.0:
 		if _is_player_valid():
@@ -482,9 +477,23 @@ func _on_area_dano_espada_body_entered(body: Node2D) -> void:
 
 func _apply_sword_hit(body: Node2D) -> void:
 	_attack_hit_dealt = true
-	body.damage(global_position)
-	if _is_heavy_attack:
+	body.damage(global_position, self)
+	if _is_heavy_attack and state == State.ATTACK:
 		EffectsManager.shake(0.28, 0.18)
+
+
+func on_parried(parry_source_pos: Vector2) -> void:
+	if is_dead or state == State.DEAD:
+		return
+	hitbox_espada_shape.set_deferred("disabled", true)
+	is_attacking = false
+	_attack_hit_dealt = true
+	var push_dir: float = signf(global_position.x - parry_source_pos.x)
+	if push_dir == 0.0:
+		push_dir = float(-direction)
+	velocity.x = push_dir * (KNOCKBACK_H * 0.95)
+	velocity.y = KNOCKBACK_V_SIDE * 0.65
+	_enter_state(State.STAGGER, 0.95)
 
 
 func damage(amount: int = 1, damage_source_position: Vector2 = Vector2.ZERO) -> void:
@@ -511,6 +520,7 @@ func damage(amount: int = 1, damage_source_position: Vector2 = Vector2.ZERO) -> 
 		gpu_particles_2d.emitting = true
 
 	if current_health <= 0:
+		_play_white_hit_flash()
 		die()
 		return
 
@@ -524,6 +534,29 @@ func damage(amount: int = 1, damage_source_position: Vector2 = Vector2.ZERO) -> 
 		_knockback_timer = KNOCKBACK_DURATION
 
 	_enter_state(State.HURT)
+	_play_white_hit_flash()
+
+
+func _play_white_hit_flash() -> void:
+	if not is_inside_tree() or not is_instance_valid(anim_sprite):
+		return
+	if anim_sprite.material is ShaderMaterial:
+		var mat := anim_sprite.material as ShaderMaterial
+		mat.set_shader_parameter("blink_intensity", 1.0)
+		if _hit_flash_tween != null and _hit_flash_tween.is_running():
+			_hit_flash_tween.kill()
+		_hit_flash_tween = create_tween()
+		_hit_flash_tween.tween_method(func(v: float) -> void:
+			if is_instance_valid(anim_sprite) and anim_sprite.material is ShaderMaterial:
+				(anim_sprite.material as ShaderMaterial).set_shader_parameter("blink_intensity", v)
+		, 1.0, 0.0, 0.12)
+		return
+
+	if _hit_flash_tween != null and _hit_flash_tween.is_running():
+		_hit_flash_tween.kill()
+	anim_sprite.modulate = Color(2.35, 2.35, 2.35, 1.0)
+	_hit_flash_tween = create_tween()
+	_hit_flash_tween.tween_property(anim_sprite, "modulate", Color.WHITE, 0.12)
 
 
 func die() -> void:

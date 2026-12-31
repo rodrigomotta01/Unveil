@@ -18,8 +18,9 @@ const MAX_SHAKE_OFFSET_X: float = 14.0
 const MAX_SHAKE_OFFSET_Y: float = 12.0
 const DEFAULT_TRAUMA_DECAY: float = 2.6
 const SHAKE_FREQUENCY: float = 42.0
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 const VFX_SHIELD_BREAK_PATH: String = "res://assets/sprites/ui/gothic/vfx_shield_break.png"
+const VFX_HEAL_EMBLEM_PATH: String = "res://assets/sprites/ui/gothic/vfx_heal_emblem.png"
 
 var _overlay_layer: CanvasLayer = null
 var _fade_rect: ColorRect = null
@@ -41,8 +42,10 @@ var _radial_light_cache: Dictionary = {}
 var _particle_fade_gradient: Gradient = null
 var _floating_text_font: Font = null
 var _shield_break_texture: Texture2D = null
+var _heal_emblem_texture: Texture2D = null
 var _slash_arc_texture: Texture2D = null
 var _shockwave_ring_texture: Texture2D = null
+var _parry_star_texture: Texture2D = null
 var _additive_material: CanvasItemMaterial = null
 
 
@@ -60,8 +63,10 @@ func _exit_tree() -> void:
 	_particle_fade_gradient = null
 	_floating_text_font = null
 	_shield_break_texture = null
+	_heal_emblem_texture = null
 	_slash_arc_texture = null
 	_shockwave_ring_texture = null
+	_parry_star_texture = null
 	_additive_material = null
 	_safe_clear_static_cache("res://scripts/core/contact_shadow.gd", "clear_cache")
 	_safe_clear_static_cache("res://scripts/player/flashlight_dummy.gd", "clear_caches")
@@ -88,6 +93,11 @@ func shake(intensity: float, duration: float = 0.22) -> void:
 	_trauma = clampf(_trauma + clamped_intensity, 0.0, 1.0)
 	var safe_duration: float = maxf(duration, 0.05)
 	_trauma_decay = clampf(_trauma / safe_duration, 0.5, 10.0)
+
+
+## Convenience alias for shake() used by combat and boss encounter controllers.
+func shake_camera(intensity: float, duration: float = 0.22) -> void:
+	shake(intensity, duration)
 
 
 ## Immediately clears camera trauma and restores the active camera's base offset.
@@ -296,7 +306,12 @@ func spawn_sword_slash_arc(world_pos: Vector2, facing_dir: float) -> void:
 
 
 ## Spawns an expanding additive pixel-art shockwave ring for Boss Phase II & arena seals.
-func spawn_shockwave_ring(world_pos: Vector2, color: Color = Color(0.95, 0.25, 0.35, 0.85)) -> void:
+func spawn_shockwave_ring(
+	world_pos: Vector2,
+	color: Color = Color(0.95, 0.25, 0.35, 0.85),
+	max_radius: float = 230.0,
+	duration: float = 0.38
+) -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null:
 		return
@@ -304,6 +319,8 @@ func spawn_shockwave_ring(world_pos: Vector2, color: Color = Color(0.95, 0.25, 0
 	if not is_instance_valid(parent_node):
 		return
 
+	var target_scale: float = clampf(max_radius / 64.0, 1.2, 8.0)
+	var safe_duration: float = maxf(duration, 0.12)
 	var sprite := Sprite2D.new()
 	sprite.name = "ShockwaveRing"
 	sprite.texture = _get_shockwave_ring_texture()
@@ -317,11 +334,85 @@ func spawn_shockwave_ring(world_pos: Vector2, color: Color = Color(0.95, 0.25, 0
 
 	var tw: Tween = sprite.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(sprite, "scale", Vector2(3.6, 3.6), 0.38) \
+	tw.tween_property(sprite, "scale", Vector2(target_scale, target_scale), safe_duration) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(sprite, "modulate:a", 0.0, 0.30).set_delay(0.08) \
+	tw.tween_property(sprite, "modulate:a", 0.0, safe_duration * 0.78).set_delay(safe_duration * 0.22) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(sprite.queue_free)
+
+
+## Spawns a pure-pixel gothic heal emblem (zero text) that rises 28px and fades over 0.65s.
+func spawn_heal_emblem_vfx(world_pos: Vector2) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	if _heal_emblem_texture == null and ResourceLoader.exists(VFX_HEAL_EMBLEM_PATH):
+		_heal_emblem_texture = load(VFX_HEAL_EMBLEM_PATH) as Texture2D
+	if _heal_emblem_texture == null:
+		return
+
+	var sprite := Sprite2D.new()
+	sprite.name = "HealEmblemVFX"
+	sprite.texture = _heal_emblem_texture
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.global_position = world_pos
+	sprite.z_index = 122
+	sprite.scale = Vector2(0.85, 0.85)
+	sprite.modulate = Color(1.15, 1.15, 1.15, 1.0)
+	parent_node.add_child(sprite)
+
+	var tw: Tween = sprite.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(sprite, "global_position:y", world_pos.y - 28.0, 0.65) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite, "scale", Vector2(1.15, 1.15), 0.18) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite, "modulate:a", 0.0, 0.28).set_delay(0.37) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(sprite.queue_free)
+
+
+## Spawns a crisp pure-white lunar shockwave + star burst for katana parry / deflection.
+func spawn_parry_flash_vfx(world_pos: Vector2) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	# Crisp expanding pure-white lunar shockwave ring
+	spawn_shockwave_ring(world_pos, Color(1.0, 1.0, 1.0, 0.96), 118.0, 0.22)
+
+	# Sharp 8-point lunar star flash
+	var star := Sprite2D.new()
+	star.name = "ParryStarVFX"
+	star.texture = _get_parry_star_texture()
+	star.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	star.material = _get_additive_material()
+	star.global_position = world_pos
+	star.z_index = 124
+	star.scale = Vector2(0.45, 0.45)
+	star.modulate = Color(1.5, 1.55, 1.65, 1.0)
+	parent_node.add_child(star)
+
+	var tw: Tween = star.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(star, "scale", Vector2(1.45, 1.45), 0.14) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(star, "rotation", deg_to_rad(28.0), 0.22) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(star, "modulate:a", 0.0, 0.14).set_delay(0.08) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(star.queue_free)
+
+	# Crisp white/silver steel sparks
+	spawn_burst_particles(world_pos, Color(0.96, 0.98, 1.0, 1.0), 12, 195.0, 140.0, 2.6)
+	spawn_burst_particles(world_pos, Color(0.75, 0.90, 1.0, 0.95), 8, 145.0, 90.0, 2.2)
 
 
 ## Spawns pixel-art shield-break / shield-hit VFX using vfx_shield_break.png (4 frames, 48x48 each)
@@ -560,6 +651,8 @@ func _setup_shared_resources() -> void:
 		_floating_text_font = load(FONT_PIXEL_PATH) as Font
 	if ResourceLoader.exists(VFX_SHIELD_BREAK_PATH):
 		_shield_break_texture = load(VFX_SHIELD_BREAK_PATH) as Texture2D
+	if ResourceLoader.exists(VFX_HEAL_EMBLEM_PATH):
+		_heal_emblem_texture = load(VFX_HEAL_EMBLEM_PATH) as Texture2D
 
 
 func _connect_accessibility() -> void:
@@ -704,6 +797,45 @@ func _get_shockwave_ring_texture() -> Texture2D:
 
 	_shockwave_ring_texture = ImageTexture.create_from_image(img)
 	return _shockwave_ring_texture
+
+
+func _get_parry_star_texture() -> Texture2D:
+	if _parry_star_texture != null:
+		return _parry_star_texture
+
+	const TEX_SIZE: int = 48
+	var img := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	var center := Vector2(float(TEX_SIZE) * 0.5, float(TEX_SIZE) * 0.5)
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var p := Vector2(float(x) + 0.5, float(y) + 0.5) - center
+			var ax: float = absf(p.x)
+			var ay: float = absf(p.y)
+			var d: float = p.length()
+
+			# Core pure-white lunar diamond
+			var core: float = clampf(1.0 - d / 5.5, 0.0, 1.0)
+			# Primary horizontal & vertical sharp rays
+			var cross_ray: float = maxf(
+				clampf(1.0 - ay / 2.2, 0.0, 1.0) * clampf(1.0 - ax / 22.0, 0.0, 1.0),
+				clampf(1.0 - ax / 2.2, 0.0, 1.0) * clampf(1.0 - ay / 22.0, 0.0, 1.0)
+			)
+			# Secondary diagonal rays
+			var diag_u: float = absf(p.x + p.y) * 0.7071
+			var diag_v: float = absf(p.x - p.y) * 0.7071
+			var diag_ray: float = maxf(
+				clampf(1.0 - diag_u / 1.8, 0.0, 1.0) * clampf(1.0 - diag_v / 14.0, 0.0, 1.0),
+				clampf(1.0 - diag_v / 1.8, 0.0, 1.0) * clampf(1.0 - diag_u / 14.0, 0.0, 1.0)
+			) * 0.75
+
+			var alpha: float = clampf(maxf(core, maxf(cross_ray, diag_ray)), 0.0, 1.0)
+			if alpha > 0.06:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+
+	_parry_star_texture = ImageTexture.create_from_image(img)
+	return _parry_star_texture
 
 
 func _safe_clear_static_cache(script_path: String, method_name: String) -> void:

@@ -8,6 +8,10 @@ extends Node2D
 const DEATH_SCREEN_SCENE: PackedScene = preload("res://scenes/ui/deathscreen.tscn")
 const PAUSE_MENU_PATH: String = "res://scenes/ui/pause_menu.tscn"
 const UPGRADE_MENU_SCRIPT_PATH: String = "res://scripts/ui/upgrade_menu.gd"
+const FONT_CHOMSKY_PATH: String = "res://assets/fonts/Chomsky.otf"
+const ACT_TITLE_GOLD := Color("#F2D27A")
+
+static var _cached_chomsky_font: Font = null
 
 @export var save_section: String = "fase_1"
 @export var music_track: String = "level"
@@ -58,6 +62,7 @@ func _ready() -> void:
 
 	_mount_pause_menu()
 	_mount_upgrade_menu()
+	_show_act_title_card()
 
 
 func _exit_tree() -> void:
@@ -83,6 +88,8 @@ func set_checkpoint(new_respawn_position: Vector2) -> void:
 		player.reset_health()
 		if prev_hp < max_hp:
 			AudioManager.play_sfx("heal", -2.0)
+			if is_instance_valid(EffectsManager) and EffectsManager.has_method("spawn_heal_emblem_vfx"):
+				EffectsManager.call("spawn_heal_emblem_vfx", player.global_position + Vector2(0.0, -48.0))
 	GameState.emit_toast(
 		"Fogueira Acesa",
 		"Progresso salvo • [U] Altar de Melhorias",
@@ -214,3 +221,75 @@ func _load_checkpoint_if_any() -> void:
 		respawn_position = saved as Vector2
 		if is_instance_valid(player):
 			player.global_position = respawn_position
+
+
+func _resolve_act_title() -> String:
+	var path: String = scene_file_path
+	if path.contains("Fase1") or save_section == "fase_1":
+		return "Ato I — Floresta do Véu"
+	if path.contains("Fase2") or save_section == "fase_2":
+		return "Ato II — Ruínas das Colunas"
+	if path.contains("Fase3") or save_section == "fase_3":
+		return "Ato III — Santuário do Véu"
+	if level_title != "":
+		return level_title
+	return ""
+
+
+func _show_act_title_card() -> void:
+	var title_text: String = _resolve_act_title()
+	if title_text == "":
+		return
+
+	if _cached_chomsky_font == null and ResourceLoader.exists(FONT_CHOMSKY_PATH):
+		_cached_chomsky_font = load(FONT_CHOMSKY_PATH) as Font
+
+	var layer := CanvasLayer.new()
+	layer.name = "ActTitleCard"
+	layer.layer = 35
+
+	var root_box := CenterContainer.new()
+	root_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	root_box.offset_top = 86.0
+	root_box.offset_bottom = 176.0
+	root_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_box.modulate.a = 0.0
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 6)
+
+	var title_lbl := Label.new()
+	title_lbl.text = title_text
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _cached_chomsky_font != null:
+		title_lbl.add_theme_font_override("font", _cached_chomsky_font)
+	title_lbl.add_theme_font_size_override("font_size", 36)
+	title_lbl.add_theme_color_override("font_color", ACT_TITLE_GOLD)
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.035, 0.05, 0.94))
+	title_lbl.add_theme_constant_override("outline_size", 3)
+	title_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.80))
+	title_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	title_lbl.add_theme_constant_override("shadow_offset_y", 3)
+	vbox.add_child(title_lbl)
+
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(260.0, 2.0)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rule.color = Color(ACT_TITLE_GOLD.r, ACT_TITLE_GOLD.g, ACT_TITLE_GOLD.b, 0.72)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(rule)
+
+	root_box.add_child(vbox)
+	layer.add_child(root_box)
+	add_child(layer)
+
+	var tw: Tween = layer.create_tween()
+	tw.tween_property(root_box, "modulate:a", 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.6)
+	tw.tween_property(root_box, "modulate:a", 0.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(layer.queue_free)
+

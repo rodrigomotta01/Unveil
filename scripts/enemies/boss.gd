@@ -605,7 +605,7 @@ func _process_dash_charge(delta: float) -> void:
 	if not _dash_hit_dealt and is_instance_valid(player) and player.get("is_dead") != true:
 		if global_position.distance_to(player.global_position) <= 68.0:
 			if player.has_method("damage"):
-				player.damage(global_position)
+				player.damage(global_position, self)
 				_dash_hit_dealt = true
 				EffectsManager.shake(0.35, 0.22)
 
@@ -820,12 +820,38 @@ func _check_overlapping_melee_hit(is_first_swing: bool) -> void:
 		return
 	for body in hitbox_ataque.get_overlapping_bodies():
 		if body.is_in_group("player") and body.has_method("damage"):
-			body.damage(global_position)
+			body.damage(global_position, self)
 			if is_first_swing:
 				_melee_first_hit_dealt = true
 			else:
 				_melee_second_hit_dealt = true
 			return
+
+
+func on_parried(parry_source_pos: Vector2) -> void:
+	if is_dead or state == State.DEAD:
+		return
+	var push_dir: float = signf(global_position.x - parry_source_pos.x)
+	if push_dir == 0.0:
+		push_dir = 1.0 if anim_sprite.flip_h else -1.0
+	velocity.x = push_dir * (KNOCKBACK_H * 1.15)
+	velocity.y = KNOCKBACK_V * 0.5
+	_knockback_timer = KNOCKBACK_DURATION * 1.25
+	EffectsManager.spawn_burst_particles(global_position, Color(0.92, 0.96, 1.0, 0.95), 14, 175.0, 120.0, 3.0)
+	if is_instance_valid(_light_armor) and _light_armor.is_intact():
+		_light_armor.armor = maxf(0.0, _light_armor.armor - 0.85)
+		armor_changed.emit(_light_armor.armor, _light_armor.max_armor)
+		if _light_armor.armor <= 0.0:
+			_light_armor.call("_break_armor")
+
+
+func play_intro_roar() -> void:
+	if is_dead or state == State.DEAD:
+		return
+	_face_direction_x(-1.0)
+	if _has_anim("Summon"):
+		_play_anim("Summon", 0.9)
+	EffectsManager.spawn_burst_particles(global_position, Color(0.95, 0.22, 0.34, 0.95), 24, 200.0, 90.0, 3.6)
 
 
 func _get_clamped_bounds() -> Rect2:
@@ -986,10 +1012,10 @@ func _on_hitbox_ataque_body_entered(body: Node2D) -> void:
 		var in_second: bool = (f == 9 or f == 10)
 		if in_first and not _melee_first_hit_dealt:
 			_melee_first_hit_dealt = true
-			body.damage(global_position)
+			body.damage(global_position, self)
 		elif in_second and not _melee_second_hit_dealt:
 			_melee_second_hit_dealt = true
-			body.damage(global_position)
+			body.damage(global_position, self)
 
 
 func _on_animation_finished() -> void:

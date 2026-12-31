@@ -15,6 +15,10 @@ extends Area2D
 const PLAYER_COLLISION_LAYER: int = 2
 const TERRAIN_COLLISION_MASK: int = 1
 const PLAYER_FEET_OFFSET: float = 52.0
+const BOSS_GATE_TEXTURE_PATH: String = "res://assets/sprites/environment/boss_gate_pixel.png"
+const CHOMSKY_FONT_PATH: String = "res://assets/fonts/Chomsky.otf"
+const BOSS_TITLE_TEXT: String = "Guardião do Véu"
+const BOSS_TITLE_GOLD: Color = Color("#F2D27A")
 
 var is_active: bool = false
 var _arena_ativa: bool = false
@@ -23,6 +27,12 @@ var _arena_camera: Camera2D = null
 var _player: CharacterBody2D = null
 var _pending_player: CharacterBody2D = null
 var _camera_tween: Tween = null
+var _gate_tween: Tween = null
+var _boss_gate: Sprite2D = null
+var _gate_raised_pos: Vector2 = Vector2.ZERO
+var _gate_closed_pos: Vector2 = Vector2.ZERO
+var _title_layer: CanvasLayer = null
+var _intro_seq: int = 0
 
 
 func _ready() -> void:
@@ -31,6 +41,39 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_alternar_paredes(false)
+	_setup_boss_gate()
+
+
+func _exit_tree() -> void:
+	_intro_seq += 1
+	_cleanup_title_overlay()
+	if is_instance_valid(_player) and _player.has_method("set_cutscene_locked"):
+		_player.set_cutscene_locked(false)
+
+
+func _setup_boss_gate() -> void:
+	if not ResourceLoader.exists(BOSS_GATE_TEXTURE_PATH):
+		return
+	var tex: Texture2D = load(BOSS_GATE_TEXTURE_PATH) as Texture2D
+	if tex == null:
+		return
+
+	var bounds: Rect2 = get_arena_bounds()
+	var gate_scale := Vector2(1.0, 2.35)
+	var gate_h: float = float(tex.get_height()) * gate_scale.y
+
+	_gate_closed_pos = Vector2(bounds.position.x + 12.0, bounds.end.y + 20.0 - gate_h * 0.5)
+	_gate_raised_pos = Vector2(_gate_closed_pos.x, _gate_closed_pos.y - gate_h - 32.0)
+
+	_boss_gate = Sprite2D.new()
+	_boss_gate.name = "GothicBossGate"
+	_boss_gate.texture = tex
+	_boss_gate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_boss_gate.scale = gate_scale
+	_boss_gate.z_index = 4
+	_boss_gate.global_position = _gate_raised_pos
+	_boss_gate.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	add_child(_boss_gate)
 
 
 func _physics_process(_delta: float) -> void:
@@ -67,34 +110,159 @@ func _ativar_arena(player_body: CharacterBody2D) -> void:
 	_pending_player = null
 	is_active = true
 	_arena_ativa = true
+	_intro_seq += 1
+	var my_seq: int = _intro_seq
 
 	_alternar_paredes(true)
 	AudioManager.stop_ambience()
-	AudioManager.play_sfx("arena_seal", -1.0)
-	if EffectsManager.has_method("shake_camera"):
-		EffectsManager.call("shake_camera", 0.25, 0.2)
+
+	if _player.has_method("set_cutscene_locked"):
+		_player.set_cutscene_locked(true)
 	else:
-		EffectsManager.shake(0.25, 0.2)
+		_player.set("cutscene_locked", true)
+
+	if not is_instance_valid(boss_node):
+		boss_node = get_tree().current_scene.find_child("Boss", true, false) as CharacterBody2D
+	if is_instance_valid(boss_node) and boss_node.has_method("set_arena_bounds"):
+		boss_node.call("set_arena_bounds", get_arena_bounds())
 
 	_camera = _player.get_node_or_null("Camera2D") as Camera2D
 	if is_instance_valid(_camera):
 		_preparar_camera_arena()
+
+	# 1) Gothic Iron Boss Gate slams down from above (0.22s)
+	if is_instance_valid(_boss_gate):
+		if _gate_tween != null and _gate_tween.is_running():
+			_gate_tween.kill()
+		_boss_gate.global_position = _gate_raised_pos
+		_boss_gate.modulate = Color.WHITE
+		_gate_tween = create_tween()
+		_gate_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_gate_tween.tween_property(_boss_gate, "global_position", _gate_closed_pos, 0.22)
+		await _gate_tween.finished
+		if my_seq != _intro_seq or not is_inside_tree() or not is_active:
+			return
+
+	AudioManager.play_sfx("arena_seal", -1.0)
+	EffectsManager.shake_camera(0.32, 0.25)
+	var bounds: Rect2 = get_arena_bounds()
+	EffectsManager.spawn_burst_particles(
+		Vector2(_gate_closed_pos.x if is_instance_valid(_boss_gate) else bounds.position.x + 12.0, bounds.end.y + 16.0),
+		Color(0.76, 0.72, 0.68, 0.88),
+		18,
+		160.0,
+		260.0,
+		3.2
+	)
+
+	# 2) Hollow Knight-style cinematic pan to Boss (0.55s) + Roar + Giant Chomsky.otf Title
+	if is_instance_valid(_arena_camera) and is_instance_valid(boss_node):
 		if _camera_tween != null and _camera_tween.is_running():
 			_camera_tween.kill()
 		_camera_tween = create_tween().set_parallel(true)
-		_camera_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_camera_tween.tween_property(_arena_camera, "zoom", camera_zoom_arena, 1.0)
-		_camera_tween.tween_property(_arena_camera, "global_position", _obter_centro_arena(), 1.0)
+		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_camera_tween.tween_property(_arena_camera, "global_position", boss_node.global_position, 0.55)
+		_camera_tween.tween_property(_arena_camera, "zoom", Vector2(1.04, 1.04), 0.55)
+		await _camera_tween.finished
+		if my_seq != _intro_seq or not is_inside_tree() or not is_active:
+			return
 
-	if not is_instance_valid(boss_node):
-		boss_node = get_tree().current_scene.find_child("Boss", true, false) as CharacterBody2D
+	AudioManager.play_sfx("boss_roar", 1.5, 0.02)
+	EffectsManager.shake_camera(0.42, 0.32)
+	if is_instance_valid(boss_node):
+		EffectsManager.spawn_shockwave_ring(boss_node.global_position, Color(0.95, 0.22, 0.34, 0.9))
+		if boss_node.has_method("play_intro_roar"):
+			boss_node.call("play_intro_roar")
+
+	await _show_boss_title_overlay(my_seq)
+	if my_seq != _intro_seq or not is_inside_tree() or not is_active:
+		return
+
+	# 3) Smoothly return camera to frame Player & Arena (0.45s), unlock player, wake Boss & start boss_theme.ogg
+	if is_instance_valid(_arena_camera):
+		if _camera_tween != null and _camera_tween.is_running():
+			_camera_tween.kill()
+		_camera_tween = create_tween().set_parallel(true)
+		_camera_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_camera_tween.tween_property(_arena_camera, "global_position", _obter_centro_arena(), 0.45)
+		_camera_tween.tween_property(_arena_camera, "zoom", camera_zoom_arena, 0.45)
+		await _camera_tween.finished
+		if my_seq != _intro_seq or not is_inside_tree() or not is_active:
+			return
+
+	if is_instance_valid(_player):
+		if _player.has_method("set_cutscene_locked"):
+			_player.set_cutscene_locked(false)
+		else:
+			_player.set("cutscene_locked", false)
 
 	if is_instance_valid(boss_node):
-		if boss_node.has_method("set_arena_bounds"):
-			boss_node.call("set_arena_bounds", get_arena_bounds())
 		boss_node.set("player", _player)
 		AudioManager.play_music("boss")
 		GameState.boss_battle_started.emit(boss_node)
+
+
+func _show_boss_title_overlay(expected_seq: int) -> void:
+	_cleanup_title_overlay()
+
+	_title_layer = CanvasLayer.new()
+	_title_layer.name = "BossTitleOverlay"
+	_title_layer.layer = 95
+	add_child(_title_layer)
+
+	var center_box := CenterContainer.new()
+	center_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_layer.add_child(center_box)
+
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 6)
+	vbox.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	center_box.add_child(vbox)
+
+	var title_label := Label.new()
+	title_label.text = BOSS_TITLE_TEXT
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists(CHOMSKY_FONT_PATH):
+		var chomsky: Font = load(CHOMSKY_FONT_PATH) as Font
+		if chomsky != null:
+			title_label.add_theme_font_override("font", chomsky)
+	title_label.add_theme_font_size_override("font_size", 58)
+	title_label.add_theme_color_override("font_color", BOSS_TITLE_GOLD)
+	title_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.07, 0.96))
+	title_label.add_theme_constant_override("outline_size", 6)
+	title_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.04, 0.85))
+	title_label.add_theme_constant_override("shadow_offset_x", 2)
+	title_label.add_theme_constant_override("shadow_offset_y", 3)
+	vbox.add_child(title_label)
+
+	var rule_holder := CenterContainer.new()
+	rule_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(rule_holder)
+
+	var gold_rule := ColorRect.new()
+	gold_rule.color = Color(BOSS_TITLE_GOLD.r, BOSS_TITLE_GOLD.g, BOSS_TITLE_GOLD.b, 0.92)
+	gold_rule.custom_minimum_size = Vector2(360.0, 2.0)
+	gold_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule_holder.add_child(gold_rule)
+
+	var tw: Tween = create_tween()
+	tw.tween_property(vbox, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.50)
+	tw.tween_property(vbox, "modulate:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+
+	if expected_seq == _intro_seq:
+		_cleanup_title_overlay()
+
+
+func _cleanup_title_overlay() -> void:
+	if is_instance_valid(_title_layer):
+		_title_layer.queue_free()
+	_title_layer = null
 
 
 ## Returns the exact world-space Rect2 enclosing the Boss arena (2368..3840, y = 96..460).
@@ -197,10 +365,21 @@ func _obter_centro_arena() -> Vector2:
 
 
 func encerrar_arena() -> void:
+	_intro_seq += 1
+	_cleanup_title_overlay()
 	_alternar_paredes(false)
 	is_active = false
 	_arena_ativa = false
 	_pending_player = null
+	if is_instance_valid(_player) and _player.has_method("set_cutscene_locked"):
+		_player.set_cutscene_locked(false)
+	if is_instance_valid(_boss_gate):
+		if _gate_tween != null and _gate_tween.is_running():
+			_gate_tween.kill()
+		_gate_tween = create_tween().set_parallel(true)
+		_gate_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_gate_tween.tween_property(_boss_gate, "global_position", _gate_raised_pos, 0.45)
+		_gate_tween.tween_property(_boss_gate, "modulate:a", 0.0, 0.35).set_delay(0.10)
 	if is_instance_valid(boss_node):
 		boss_node.set("player", null)
 	GameState.boss_battle_ended.emit(true)
@@ -219,10 +398,19 @@ func encerrar_arena() -> void:
 
 
 func resetar_arena() -> void:
+	_intro_seq += 1
+	_cleanup_title_overlay()
 	_alternar_paredes(false)
 	is_active = false
 	_arena_ativa = false
 	_pending_player = null
+	if is_instance_valid(_player) and _player.has_method("set_cutscene_locked"):
+		_player.set_cutscene_locked(false)
+	if _gate_tween != null and _gate_tween.is_running():
+		_gate_tween.kill()
+	if is_instance_valid(_boss_gate):
+		_boss_gate.global_position = _gate_raised_pos
+		_boss_gate.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	if _camera_tween != null and _camera_tween.is_running():
 		_camera_tween.kill()
 	if is_instance_valid(boss_node):

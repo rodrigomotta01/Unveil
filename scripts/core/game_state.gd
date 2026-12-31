@@ -26,7 +26,7 @@ signal upgrade_menu_requested()
 const SAVE_PATH: String = "user://savegame.cfg"
 const FIRST_LEVEL_PATH: String = "res://scenes/levels/Fase1.tscn"
 const MAIN_MENU_PATH: String = "res://scenes/ui/main_menu.tscn"
-const TOTAL_LORE_ENTRIES: int = 6
+const TOTAL_LORE_ENTRIES: int = 3
 const COMBO_TIMEOUT: float = 4.5
 const MAX_UPGRADE_LEVEL: int = 2
 const COIN_FORGE_COST: int = 12

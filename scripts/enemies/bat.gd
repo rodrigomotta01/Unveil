@@ -17,20 +17,20 @@ enum State {
 }
 
 @export_group("Combat & Movement")
-@export var max_health: int = 2
-@export var speed: float = 122.0
-@export var steering_accel: float = 420.0
-@export var detection_range: float = 290.0
-@export var swoop_trigger_range: float = 115.0
-@export var swoop_speed: float = 295.0
+@export var max_health: int = 1
+@export var speed: float = 106.0
+@export var steering_accel: float = 400.0
+@export var detection_range: float = 215.0
+@export var swoop_trigger_range: float = 105.0
+@export var swoop_speed: float = 235.0
 @export var swoop_duration: float = 0.36
 @export var telegraph_duration: float = 0.35
-@export var recover_duration: float = 0.70
-@export var attack_cooldown: float = 1.25
+@export var recover_duration: float = 0.72
+@export var attack_cooldown: float = 1.35
 
 @export_group("Light Armor")
 @export var has_light_armor: bool = true
-@export_range(0.1, 999.0, 0.1) var light_armor_max: float = 1.6
+@export_range(0.1, 999.0, 0.1) var light_armor_max: float = 1.2
 @export_range(0.0, 999.0, 0.1) var light_armor_drain_per_second: float = 1.2
 @export var light_armor_full_stun: bool = true
 @export_range(0.0, 1.0, 0.01) var light_armor_slow_factor: float = 0.28
@@ -46,7 +46,7 @@ const TERRAIN_LAYER_MASK: int = 1
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hit_area: Area2D = $HitArea
 
-var current_health: int = 2
+var current_health: int = 1
 var state: State = State.SLEEP
 var is_dead: bool = false
 var is_hurt: bool = false
@@ -64,10 +64,12 @@ var _stagger_wobble: float = 0.0
 var _dealt_swoop_damage: bool = false
 var _swoop_direction: Vector2 = Vector2.RIGHT
 var _swoop_trail_timer: float = 0.0
+var _perch_position: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
 	add_to_group("Enemies")
+	_perch_position = global_position
 	current_health = max_health
 	_bob_time = randf() * TAU
 	_setup_light_armor()
@@ -143,6 +145,7 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.SLEEP:
 			_process_sleep()
+			return
 		State.WAKING:
 			velocity = Vector2.ZERO
 		State.CHASE:
@@ -213,6 +216,7 @@ func _enter_state(new_state: State, duration: float = 0.0) -> void:
 
 func _process_sleep() -> void:
 	velocity = Vector2.ZERO
+	global_position = _perch_position
 	if not _is_player_valid():
 		return
 	if global_position.distance_to(_player.global_position) <= detection_range:
@@ -379,7 +383,7 @@ func _try_damage_overlapping_player() -> void:
 		return
 	for body in hit_area.get_overlapping_bodies():
 		if body.is_in_group("player") and body.has_method("damage"):
-			body.damage(global_position)
+			body.damage(global_position, self)
 			_dealt_swoop_damage = true
 			return
 
@@ -387,8 +391,20 @@ func _try_damage_overlapping_player() -> void:
 func _on_hit_area_body_entered(body: Node2D) -> void:
 	if state == State.SWOOP and not _dealt_swoop_damage:
 		if body.is_in_group("player") and body.has_method("damage"):
-			body.damage(global_position)
+			body.damage(global_position, self)
 			_dealt_swoop_damage = true
+
+
+func on_parried(parry_source_pos: Vector2) -> void:
+	if state == State.DEAD:
+		return
+	_dealt_swoop_damage = true
+	var push_dir: Vector2 = (global_position - parry_source_pos).normalized()
+	if push_dir.length_squared() < 0.01:
+		push_dir = Vector2(0.0, -1.0)
+	velocity = push_dir * (KNOCKBACK_SPEED * 1.15)
+	_knockback_timer = KNOCKBACK_DURATION
+	_enter_state(State.STAGGER, 0.85)
 
 
 func damage(amount: int = 1, damage_source_position: Vector2 = Vector2.ZERO) -> void:

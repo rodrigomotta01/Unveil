@@ -40,16 +40,17 @@ extends Control
 @onready var close_controls_button: Button = $ControlsOverlay/MarginContainer/VBoxContainer/CloseControlsButton
 
 const STAR_COUNT: int = 38
-const MIST_COUNT: int = 7
+const TEX_MENU_CLOUDS_PATH: String = "res://assets/sprites/ui/gothic/menu_clouds_pixel.png"
 
 var _title_logo: TextureRect = null
 var _version_label: Label = null
 var _options_button: Button = null
 var _options_panel: PanelContainer = null
 var _close_options_button: Button = null
+var _clouds_root: Control = null
+var _cloud_layers: Array[Dictionary] = []
 var _button_base_labels: Dictionary = {}
 var _stars: Array[Dictionary] = []
-var _mists: Array[Dictionary] = []
 var _anim_time: float = 0.0
 var _syncing_controls: bool = false
 
@@ -61,6 +62,7 @@ func _ready() -> void:
 	theme = UnveilTheme.build_theme()
 
 	_setup_hdr_bloom()
+	_setup_pixel_clouds()
 	_restructure_layout()
 	_apply_theme()
 	_populate_save_summary()
@@ -87,11 +89,17 @@ func _process(delta: float) -> void:
 	_anim_time += delta
 	var speed_scale: float = 0.40 if GameState.reduced_flashes else 1.0
 
-	for mist: Dictionary in _mists:
-		var x: float = float(mist["x"]) + float(mist["vx"]) * delta * speed_scale
-		if x > 1.18:
-			x = -0.18
-		mist["x"] = x
+	for layer_data: Dictionary in _cloud_layers:
+		var tile_w: float = float(layer_data["tile_w"])
+		var speed: float = float(layer_data["speed"])
+		var offset_x: float = fposmod(float(layer_data["offset_x"]) + speed * delta * speed_scale, tile_w)
+		layer_data["offset_x"] = offset_x
+		var tiles: Array = layer_data["tiles"] as Array
+		var base_y: float = float(layer_data["y"])
+		for idx: int in range(tiles.size()):
+			var rect: TextureRect = tiles[idx] as TextureRect
+			if is_instance_valid(rect):
+				rect.position = Vector2(offset_x + float(idx - 1) * tile_w, base_y)
 
 	if is_instance_valid(_title_logo):
 		if GameState.reduced_flashes:
@@ -201,7 +209,7 @@ func _build_options_overlay() -> void:
 
 	var audio_hdr := Label.new()
 	audio_hdr.text = "ÁUDIO"
-	UnveilTheme.apply_body_font(audio_hdr, 13, UnveilTheme.BRASS_HI)
+	UnveilTheme.apply_body_font(audio_hdr, 16, UnveilTheme.BRASS_HI)
 	vbox.add_child(audio_hdr)
 
 	audio_box.reparent(vbox)
@@ -211,7 +219,7 @@ func _build_options_overlay() -> void:
 
 	var acc_hdr := Label.new()
 	acc_hdr.text = "ACESSIBILIDADE"
-	UnveilTheme.apply_body_font(acc_hdr, 13, UnveilTheme.BRASS_HI)
+	UnveilTheme.apply_body_font(acc_hdr, 16, UnveilTheme.BRASS_HI)
 	vbox.add_child(acc_hdr)
 
 	acc_box.reparent(vbox)
@@ -226,7 +234,6 @@ func _build_options_overlay() -> void:
 	_close_options_button.text = "Fechar [Esc]"
 	_close_options_button.custom_minimum_size = Vector2(220.0, 38.0)
 	_close_options_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_close_options_button.add_theme_font_size_override("font_size", 15)
 	UnveilTheme.apply_iron_button(_close_options_button, false)
 	vbox.add_child(_close_options_button)
 
@@ -236,14 +243,14 @@ func _decorate_controls_overlay() -> void:
 	controls_panel.add_theme_stylebox_override("panel", UnveilTheme.make_gk_pause_panel(0.0, 0.0))
 
 	controls_header.text = "CONTROLES"
-	UnveilTheme.apply_title_font(controls_header, 30, UnveilTheme.GK_GOLD_HOVER)
+	UnveilTheme.apply_title_font(controls_header, 32, UnveilTheme.GK_GOLD_HOVER)
 	UnveilTheme.apply_text_shadow(controls_header, 0.92, 2)
 
 	var div_ctrl: TextureRect = UnveilTheme.create_divider(280.0, 10.0)
 	controls_vbox.add_child(div_ctrl)
 	controls_vbox.move_child(div_ctrl, controls_header.get_index() + 1)
 
-	UnveilTheme.apply_body_font(controls_text, 15, UnveilTheme.GK_IVORY)
+	UnveilTheme.apply_body_font(controls_text, 17, UnveilTheme.GK_IVORY)
 	UnveilTheme.apply_text_shadow(controls_text, 0.80, 1)
 
 
@@ -262,10 +269,10 @@ func _apply_theme() -> void:
 	controls_dim.color = Color(0.015, 0.018, 0.04, 0.78)
 
 	if is_instance_valid(_version_label):
-		UnveilTheme.apply_body_font(_version_label, 13, Color("#d6c9a8"))
+		UnveilTheme.apply_body_font(_version_label, 15, Color("#d6c9a8"))
 		UnveilTheme.apply_text_shadow(_version_label, 0.92, 1)
 
-	UnveilTheme.apply_body_font(save_summary_label, 12, UnveilTheme.GK_GOLD_HOVER)
+	UnveilTheme.apply_body_font(save_summary_label, 15, UnveilTheme.GK_GOLD_HOVER)
 	UnveilTheme.apply_text_shadow(save_summary_label, 0.90, 1)
 
 	# Compact Graveyard Keeper stacked slate buttons (240x38) with golden diamond indicator on hover/focus.
@@ -286,24 +293,22 @@ func _apply_theme() -> void:
 		btn.text = label_text
 		btn.custom_minimum_size = Vector2(240.0, 38.0)
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		btn.add_theme_font_size_override("font_size", 16)
 		UnveilTheme.apply_iron_button(btn, false)
 
 	close_controls_button.custom_minimum_size = Vector2(220.0, 38.0)
 	close_controls_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close_controls_button.add_theme_font_size_override("font_size", 15)
 	UnveilTheme.apply_iron_button(close_controls_button, false)
 
 	# Style Options modal controls
-	UnveilTheme.apply_body_font(music_label, 15, UnveilTheme.GK_IVORY)
-	UnveilTheme.apply_body_font(sfx_label, 15, UnveilTheme.GK_IVORY)
-	UnveilTheme.apply_body_font(music_value_label, 13, UnveilTheme.PARCHMENT_MUTED)
-	UnveilTheme.apply_body_font(sfx_value_label, 13, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(music_label, 17, UnveilTheme.GK_IVORY)
+	UnveilTheme.apply_body_font(sfx_label, 17, UnveilTheme.GK_IVORY)
+	UnveilTheme.apply_body_font(music_value_label, 16, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(sfx_value_label, 16, UnveilTheme.PARCHMENT_MUTED)
 	UnveilTheme.style_slider(music_slider)
 	UnveilTheme.style_slider(sfx_slider)
 
-	shake_check.add_theme_font_size_override("font_size", 14)
-	flashes_check.add_theme_font_size_override("font_size", 14)
+	shake_check.add_theme_font_size_override("font_size", 16)
+	flashes_check.add_theme_font_size_override("font_size", 16)
 	UnveilTheme.style_checkbox(shake_check)
 	UnveilTheme.style_checkbox(flashes_check)
 
@@ -427,11 +432,79 @@ func _animate_entry() -> void:
 	UnveilTheme.animate_panel_in(main_panel, 0.42)
 
 
-# --- TWINKLING PIXEL STARS & PIXEL-ART SKY CLOUD WISPS ---
+# --- TWINKLING PIXEL STARS & SEAMLESS PIXEL-ART SKY CLOUDS ---
+
+func _setup_pixel_clouds() -> void:
+	_cloud_layers.clear()
+	var cloud_tex: Texture2D = load(TEX_MENU_CLOUDS_PATH) as Texture2D
+	if cloud_tex == null:
+		return
+
+	_clouds_root = Control.new()
+	_clouds_root.name = "PixelCloudsLayer"
+	_clouds_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_clouds_root.clip_contents = true
+	_clouds_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clouds_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_clouds_root)
+	if is_instance_valid(backdrop_rect):
+		move_child(_clouds_root, backdrop_rect.get_index() + 1)
+
+	# Two parallax pixel-art cloud bands drifting smoothly around the moon & castle spires.
+	var configs: Array[Dictionary] = [
+		{
+			"name": "UpperSkyClouds",
+			"tile_w": 960.0,
+			"tile_h": 270.0,
+			"y": 14.0,
+			"speed": 14.0,
+			"offset_x": 0.0,
+			"modulate": Color(0.90, 0.94, 1.0, 0.55),
+		},
+		{
+			"name": "MidSkyClouds",
+			"tile_w": 1280.0,
+			"tile_h": 360.0,
+			"y": 86.0,
+			"speed": 24.0,
+			"offset_x": 420.0,
+			"modulate": Color(0.84, 0.90, 1.0, 0.38),
+		},
+	]
+
+	for cfg: Dictionary in configs:
+		var tile_w: float = float(cfg["tile_w"])
+		var tile_h: float = float(cfg["tile_h"])
+		var base_y: float = float(cfg["y"])
+		var start_off: float = fposmod(float(cfg["offset_x"]), tile_w)
+		var mod_col: Color = cfg["modulate"] as Color
+		var tiles: Array[TextureRect] = []
+
+		for i: int in range(3):
+			var rect := TextureRect.new()
+			rect.name = "%s_%d" % [String(cfg["name"]), i]
+			rect.texture = cloud_tex
+			rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			rect.stretch_mode = TextureRect.STRETCH_SCALE
+			rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rect.size = Vector2(tile_w, tile_h)
+			rect.position = Vector2(start_off + float(i - 1) * tile_w, base_y)
+			rect.modulate = mod_col
+			_clouds_root.add_child(rect)
+			tiles.append(rect)
+
+		_cloud_layers.append({
+			"tile_w": tile_w,
+			"y": base_y,
+			"speed": float(cfg["speed"]),
+			"offset_x": start_off,
+			"tiles": tiles,
+		})
+
 
 func _init_atmosphere() -> void:
 	_stars.clear()
-	_mists.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 
@@ -445,16 +518,6 @@ func _init_atmosphere() -> void:
 			"size": 2.0 if rng.randf() < 0.7 else 3.0,
 			"alpha": rng.randf_range(0.22, 0.68),
 			"color": col,
-		})
-
-	for j: int in range(MIST_COUNT):
-		_mists.append({
-			"x": fmod(float(j) / float(MIST_COUNT) + rng.randf_range(0.0, 0.12), 1.0),
-			"y": rng.randf_range(0.08, 0.30),
-			"vx": rng.randf_range(0.0028, 0.0072),
-			"cells": rng.randi_range(14, 26),
-			"variant": j % 3,
-			"alpha": rng.randf_range(0.22, 0.38),
 		})
 
 
@@ -474,50 +537,6 @@ func _on_draw_atmosphere() -> void:
 		col.a = float(star["alpha"]) * twinkle * dim_factor
 		var sz: float = float(star["size"])
 		lunar_dust.draw_rect(Rect2(sx, sy, sz, sz), col)
-
-	# Crisp 4px-grid-snapped pixel-art stepped cloud wisps drifting gently in upper sky
-	const PX: float = 4.0
-	var base_indigo := Color("#1B2644")
-	var rim_moonlit := Color("#344A73")
-
-	for cloud: Dictionary in _mists:
-		var cx: float = floor((float(cloud["x"]) * view_size.x) / PX) * PX
-		var cy: float = floor((float(cloud["y"]) * view_size.y) / PX) * PX
-		var cells: int = int(cloud["cells"])
-		var variant: int = int(cloud["variant"])
-		var alpha: float = float(cloud["alpha"]) * dim_factor
-
-		var body_col := Color(base_indigo.r, base_indigo.g, base_indigo.b, alpha)
-		var hi_col := Color(rim_moonlit.r, rim_moonlit.g, rim_moonlit.b, alpha * 0.85)
-		var wisp_col := Color(rim_moonlit.r, rim_moonlit.g, rim_moonlit.b, alpha * 0.55)
-
-		var half_w: float = floor(float(cells) * 0.5) * PX
-		var left_x: float = cx - half_w
-
-		# Row 0 (top stepped crest, moonlit pale highlight)
-		var top_off: int = 4 if variant == 0 else (5 if variant == 1 else 3)
-		var top_len: int = maxi(4, cells - top_off * 2 - 2)
-		lunar_dust.draw_rect(Rect2(left_x + float(top_off) * PX, cy, float(top_len) * PX, PX), hi_col)
-
-		# Row 1 (upper shoulder, moonlit edge + indigo interior)
-		var r1_off: int = 2
-		var r1_len: int = maxi(6, cells - 4)
-		lunar_dust.draw_rect(Rect2(left_x + float(r1_off) * PX, cy + PX, float(r1_len) * PX, PX), body_col)
-		lunar_dust.draw_rect(Rect2(left_x + float(r1_off) * PX, cy + PX, float(maxi(2, r1_len - 4)) * PX, PX), hi_col)
-
-		# Row 2 (widest main cloud body)
-		lunar_dust.draw_rect(Rect2(left_x, cy + PX * 2.0, float(cells) * PX, PX), body_col)
-
-		# Row 3 (tapered flat underside)
-		var r3_off: int = 1 if variant != 2 else 3
-		var r3_len: int = maxi(6, cells - r3_off - 2)
-		lunar_dust.draw_rect(Rect2(left_x + float(r3_off) * PX, cy + PX * 3.0, float(r3_len) * PX, PX), body_col)
-
-		# Detached trailing pixel wisp on 4px grid
-		var tail_x: float = left_x + float(cells + 2) * PX
-		lunar_dust.draw_rect(Rect2(tail_x, cy + PX * 2.0, PX * 2.0, PX), wisp_col)
-		if variant == 1:
-			lunar_dust.draw_rect(Rect2(left_x - PX * 3.0, cy + PX * 2.0, PX * 2.0, PX), wisp_col)
 
 
 # --- BUTTON & OVERLAY HANDLERS ---

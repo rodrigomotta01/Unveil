@@ -185,11 +185,11 @@ func _style_overlay() -> void:
 
 	# Frameless bottom tip.
 	tip_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	UnveilTheme.apply_body_font(tip_label, 14, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(tip_label, 16, UnveilTheme.PARCHMENT_MUTED)
 	UnveilTheme.apply_text_shadow(tip_label, 0.94, 2)
 
 	skip_label.text = "[ESPAÇO] Erguer-se na Fogueira"
-	UnveilTheme.apply_body_font(skip_label, 15, UnveilTheme.GK_GOLD_HOVER)
+	UnveilTheme.apply_body_font(skip_label, 17, UnveilTheme.GK_GOLD_HOVER)
 	UnveilTheme.apply_text_shadow(skip_label, 0.94, 2)
 
 

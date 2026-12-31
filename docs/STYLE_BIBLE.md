@@ -34,10 +34,10 @@ Biome tinting shifts *mood* without abandoning the master palette:
 
 | Role | Font Asset | Rules |
 | :--- | :--- | :--- |
-| **Gothic Display Headers** | `res://assets/fonts/Jacquard24-Regular.ttf` | Title Case only. Used for menus, chapter headers, and Lore Plaque titles. |
-| **Body, HUD & World Prompts** | `res://assets/fonts/Jersey20-Regular.ttf` | Used for all lore prose, diegetic onboarding signposts, `[E]` prompts, and HUD counters. |
+| **Gothic Display Headers** | `res://assets/fonts/Chomsky.otf` | Title Case only. Used for menus, chapter headers, and Lore Plaque titles. |
+| **Body, HUD & World Prompts** | `res://assets/fonts/BradleyGratis.ttf` | Used for all lore prose, diegetic onboarding signposts, `[E]` prompts, and HUD counters. |
 
-- **Forbidden:** `EBGaramond`, `Cinzel`, or unstyled fallback system fonts anywhere in the project.
+- **Forbidden:** `EBGaramond`, `Cinzel`, `Jacquard24`, `Jersey20`, or unstyled fallback system fonts anywhere in the project.
 
 ---
 

@@ -1,9 +1,10 @@
 extends CanvasLayer
 
 ## Compact Graveyard Keeper-style Pause Modal (panel_gk_pause.png, ~360px wide).
-## Features PirataOne-Regular header, stacked btn_gk_* commands (Continuar, Opções,
-## Reiniciar Fase, Menu Principal), and a clean toggleable inline Options view
-## preserving all audio sliders, accessibility toggles, and screen overlap guards.
+## Features Chomsky gothic header, stage name, stacked btn_gk_* commands
+## (Continuar, Opções, Voltar ao Checkpoint, Menu Principal), and a clean
+## toggleable inline Options view preserving all audio sliders, accessibility
+## toggles, and screen overlap guards.
 
 @onready var root_control: Control = $Root
 @onready var dim_rect: ColorRect = $Root/Dim
@@ -12,8 +13,6 @@ extends CanvasLayer
 @onready var vbox: VBoxContainer = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer
 @onready var title_label: Label = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/Title
 @onready var level_sub_label: Label = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/LevelSubLabel
-@onready var upgrades_panel: PanelContainer = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/UpgradesSummaryPanel
-@onready var upgrades_label: Label = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/UpgradesSummaryPanel/UpgradesSummaryLabel
 @onready var resume_button: Button = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/ResumeButton
 @onready var checkpoint_button: Button = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/CheckpointButton
 @onready var menu_button: Button = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/MenuButton
@@ -28,7 +27,6 @@ extends CanvasLayer
 @onready var sfx_value_label: Label = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/AudioBox/SfxRow/SfxValue
 @onready var shake_check: CheckButton = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/AccessibilityBox/ShakeCheck
 @onready var flashes_check: CheckButton = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/AccessibilityBox/FlashesCheck
-@onready var hint_label: Label = $Root/CenterContainer/Panel/MarginContainer/VBoxContainer/Hint
 
 var _options_button: Button = null
 var _back_button: Button = null
@@ -64,14 +62,11 @@ func _ready() -> void:
 	flashes_check.toggled.connect(_on_flashes_toggled)
 
 	GameState.accessibility_changed.connect(_sync_controls_from_state)
-	GameState.upgrades_changed.connect(_refresh_summary)
 
 
 func _exit_tree() -> void:
 	if GameState.accessibility_changed.is_connected(_sync_controls_from_state):
 		GameState.accessibility_changed.disconnect(_sync_controls_from_state)
-	if GameState.upgrades_changed.is_connected(_refresh_summary):
-		GameState.upgrades_changed.disconnect(_refresh_summary)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -161,7 +156,7 @@ func _restructure_layout() -> void:
 
 	var audio_hdr := Label.new()
 	audio_hdr.text = "ÁUDIO"
-	UnveilTheme.apply_body_font(audio_hdr, 12, UnveilTheme.BRASS_HI)
+	UnveilTheme.apply_body_font(audio_hdr, 15, UnveilTheme.BRASS_HI)
 	_options_section.add_child(audio_hdr)
 
 	audio_box.reparent(_options_section)
@@ -171,7 +166,7 @@ func _restructure_layout() -> void:
 
 	var acc_hdr := Label.new()
 	acc_hdr.text = "ACESSIBILIDADE"
-	UnveilTheme.apply_body_font(acc_hdr, 12, UnveilTheme.BRASS_HI)
+	UnveilTheme.apply_body_font(acc_hdr, 15, UnveilTheme.BRASS_HI)
 	_options_section.add_child(acc_hdr)
 
 	acc_box.reparent(_options_section)
@@ -186,7 +181,7 @@ func _restructure_layout() -> void:
 	_back_button.text = "Voltar"
 	_back_button.custom_minimum_size = Vector2(240.0, 38.0)
 	_back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_back_button.add_theme_font_size_override("font_size", 15)
+	_back_button.add_theme_font_size_override("font_size", 17)
 	_options_section.add_child(_back_button)
 
 
@@ -196,11 +191,9 @@ func _apply_theme() -> void:
 
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	panel.add_theme_stylebox_override("panel", UnveilTheme.make_gk_pause_panel(0.0, 0.0))
-	upgrades_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	upgrades_panel.add_theme_stylebox_override("panel", UnveilTheme.create_recessed_card(12.0, 8.0))
 
 	title_label.text = "Pausa"
-	UnveilTheme.apply_title_font(title_label, 34, UnveilTheme.GK_GOLD_HOVER)
+	UnveilTheme.apply_title_font(title_label, 38, UnveilTheme.GK_GOLD_HOVER)
 	UnveilTheme.apply_text_shadow(title_label, 0.94, 2)
 
 	# Filigree divider under header; hide generic HSeparator.
@@ -209,11 +202,8 @@ func _apply_theme() -> void:
 	vbox.move_child(top_div, title_label.get_index() + 1)
 	divider.visible = false
 
-	UnveilTheme.apply_body_font(level_sub_label, 13, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(level_sub_label, 16, UnveilTheme.PARCHMENT_MUTED)
 	UnveilTheme.apply_text_shadow(level_sub_label, 0.80, 1)
-
-	UnveilTheme.apply_body_font(upgrades_label, 12, UnveilTheme.GK_IVORY)
-	UnveilTheme.apply_text_shadow(upgrades_label, 0.76, 1)
 
 	resume_button.text = "Continuar"
 	if is_instance_valid(_options_button):
@@ -231,26 +221,21 @@ func _apply_theme() -> void:
 	for btn: Button in action_buttons:
 		if not is_instance_valid(btn):
 			continue
-		btn.custom_minimum_size = Vector2(260.0, 38.0)
+		btn.custom_minimum_size = Vector2(260.0, 40.0)
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		btn.add_theme_font_size_override("font_size", 16)
 		UnveilTheme.apply_iron_button(btn, btn == resume_button)
 
-	UnveilTheme.apply_body_font(music_label, 14, UnveilTheme.GK_IVORY)
-	UnveilTheme.apply_body_font(sfx_label, 14, UnveilTheme.GK_IVORY)
-	UnveilTheme.apply_body_font(music_value_label, 13, UnveilTheme.PARCHMENT_MUTED)
-	UnveilTheme.apply_body_font(sfx_value_label, 13, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(music_label, 16, UnveilTheme.GK_IVORY)
+	UnveilTheme.apply_body_font(sfx_label, 16, UnveilTheme.GK_IVORY)
+	UnveilTheme.apply_body_font(music_value_label, 15, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(sfx_value_label, 15, UnveilTheme.PARCHMENT_MUTED)
 	UnveilTheme.style_slider(music_slider)
 	UnveilTheme.style_slider(sfx_slider)
 
-	shake_check.add_theme_font_size_override("font_size", 13)
-	flashes_check.add_theme_font_size_override("font_size", 13)
+	shake_check.add_theme_font_size_override("font_size", 16)
+	flashes_check.add_theme_font_size_override("font_size", 16)
 	UnveilTheme.style_checkbox(shake_check)
 	UnveilTheme.style_checkbox(flashes_check)
-
-	if is_instance_valid(hint_label):
-		hint_label.text = "[Esc] Continuar · [Shift] Esquivar · [RMB] Luz · [U] Altar"
-		UnveilTheme.apply_body_font(hint_label, 11, UnveilTheme.PARCHMENT_MUTED)
 
 
 func _set_options_view(show_options: bool) -> void:
@@ -258,14 +243,11 @@ func _set_options_view(show_options: bool) -> void:
 	title_label.text = "Opções" if show_options else "Pausa"
 
 	level_sub_label.visible = not show_options
-	upgrades_panel.visible = not show_options
 	resume_button.visible = not show_options
 	if is_instance_valid(_options_button):
 		_options_button.visible = not show_options
 	checkpoint_button.visible = not show_options
 	menu_button.visible = not show_options
-	if is_instance_valid(hint_label):
-		hint_label.visible = not show_options
 
 	if is_instance_valid(_options_section):
 		_options_section.visible = show_options
@@ -324,18 +306,6 @@ func _update_volume_labels() -> void:
 func _refresh_summary() -> void:
 	if is_instance_valid(level_sub_label):
 		level_sub_label.text = GameState.get_level_display_name()
-	if is_instance_valid(upgrades_label):
-		upgrades_label.text = "Lâmina %d/%d · Lanterna %d/%d · Vigor %d/%d\nFragmentos: %d  ·  Lore: %d/%d" % [
-			GameState.blade_level,
-			GameState.MAX_UPGRADE_LEVEL,
-			GameState.lantern_level,
-			GameState.MAX_UPGRADE_LEVEL,
-			GameState.vigor_level,
-			GameState.MAX_UPGRADE_LEVEL,
-			GameState.coins,
-			GameState.get_discovered_lore_count(),
-			GameState.TOTAL_LORE_ENTRIES,
-		]
 
 
 func _on_resume_pressed() -> void:

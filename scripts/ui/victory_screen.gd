@@ -1,9 +1,9 @@
 extends CanvasLayer
 
 ## Ornate Dark-Fantasy Victory Ledger for Unveil.
-## Uses panel_dark_filigree.png with PirataOne-Regular "O VÉU FOI ROMPIDO" header,
+## Uses panel_dark_filigree.png with Chomsky "O VÉU FOI ROMPIDO" header,
 ## clean 2-column RPG stats table (Tempo, Fragmentos, Lore, Abates, Combo, Mortes,
-## Rank Final) in PixelifySans, btn_gk_* action buttons, and slow golden embers.
+## Rank Final) in BradleyGratis, btn_gk_* action buttons, and slow golden embers.
 
 @onready var root_control: Control = $Root
 @onready var dim_rect: ColorRect = $Root/Dim
@@ -135,7 +135,7 @@ func _apply_theme_and_data() -> void:
 
 	# Header copy
 	eyebrow_label.text = "CRÔNICA DA TRAVESSIA"
-	UnveilTheme.apply_body_font(eyebrow_label, 12, UnveilTheme.BRASS_HI)
+	UnveilTheme.apply_body_font(eyebrow_label, 15, UnveilTheme.BRASS_HI)
 	UnveilTheme.apply_text_shadow(eyebrow_label, 0.80, 1)
 
 	title_label.text = "A Chama Perseverou"
@@ -143,7 +143,7 @@ func _apply_theme_and_data() -> void:
 	UnveilTheme.apply_text_shadow(title_label, 0.92, 2)
 
 	subtitle_label.text = "As sombras recuaram diante da luz que atravessou o véu."
-	UnveilTheme.apply_body_font(subtitle_label, 16, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(subtitle_label, 17, UnveilTheme.PARCHMENT_MUTED)
 	UnveilTheme.apply_text_shadow(subtitle_label, 0.78, 1)
 
 	# Wax Seal + Rank Final Plaque
@@ -157,17 +157,17 @@ func _apply_theme_and_data() -> void:
 	rank_vbox.move_child(wax_seal, 0)
 
 	rank_caption_label.text = "RANK FINAL"
-	UnveilTheme.apply_body_font(rank_caption_label, 11, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(rank_caption_label, 15, UnveilTheme.PARCHMENT_MUTED)
 
 	rank_letter_label.text = rank_str
 	UnveilTheme.apply_title_font(rank_letter_label, 48, rank_color)
 	UnveilTheme.apply_text_shadow(rank_letter_label, 0.94, 3)
 
 	rank_title_label.text = String(rank_info["title"])
-	UnveilTheme.apply_body_font(rank_title_label, 11, rank_color)
+	UnveilTheme.apply_body_font(rank_title_label, 15, rank_color)
 
 	score_label.text = "Pontuação: %d" % score_val
-	UnveilTheme.apply_body_font(score_label, 12, UnveilTheme.PARCHMENT_MUTED)
+	UnveilTheme.apply_body_font(score_label, 15, UnveilTheme.PARCHMENT_MUTED)
 
 	# Replace generic HSeparators with filigree ornaments
 	divider_top.visible = false
@@ -184,7 +184,7 @@ func _apply_theme_and_data() -> void:
 	results_card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	results_card.add_theme_stylebox_override("panel", UnveilTheme.create_recessed_card(18.0, 14.0))
 	card_header_label.text = "REGISTRO DA JORNADA"
-	UnveilTheme.apply_body_font(card_header_label, 13, UnveilTheme.GK_GOLD_HOVER)
+	UnveilTheme.apply_body_font(card_header_label, 16, UnveilTheme.GK_GOLD_HOVER)
 	UnveilTheme.apply_text_shadow(card_header_label, 0.82, 1)
 
 	_populate_stats_grid()
@@ -198,13 +198,11 @@ func _apply_theme_and_data() -> void:
 		GameState.lantern_level,
 		GameState.vigor_level,
 	]
-	UnveilTheme.apply_body_font(upgrades_label, 13, UnveilTheme.BRASS_HI)
+	UnveilTheme.apply_body_font(upgrades_label, 16, UnveilTheme.BRASS_HI)
 	UnveilTheme.apply_text_shadow(upgrades_label, 0.78, 1)
 
 	replay_button.custom_minimum_size = Vector2(220.0, 42.0)
 	menu_button.custom_minimum_size = Vector2(220.0, 42.0)
-	replay_button.add_theme_font_size_override("font_size", 16)
-	menu_button.add_theme_font_size_override("font_size", 16)
 	UnveilTheme.apply_iron_button(replay_button, true)
 	UnveilTheme.apply_iron_button(menu_button, false)
 
@@ -247,13 +245,13 @@ func _populate_stats_grid() -> void:
 		var k_lbl := Label.new()
 		k_lbl.text = String(entry[0])
 		k_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UnveilTheme.apply_body_font(k_lbl, 14, UnveilTheme.PARCHMENT_MUTED)
+		UnveilTheme.apply_body_font(k_lbl, 16, UnveilTheme.PARCHMENT_MUTED)
 		cell.add_child(k_lbl)
 
 		var v_lbl := Label.new()
 		v_lbl.text = String(entry[1])
 		v_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		UnveilTheme.apply_body_font(v_lbl, 15, entry[2] as Color)
+		UnveilTheme.apply_body_font(v_lbl, 17, entry[2] as Color)
 		UnveilTheme.apply_text_shadow(v_lbl, 0.88, 1)
 		cell.add_child(v_lbl)
 

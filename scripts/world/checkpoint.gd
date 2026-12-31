@@ -1,7 +1,7 @@
 extends Node2D
 
 const LIT_LIGHT_ENERGY: float = 2.2
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 
 static var _cached_hint_font: Font = null
 
@@ -74,7 +74,7 @@ func _build_contextual_hint() -> void:
 	_hint_label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if _cached_hint_font != null:
 		_hint_label.add_theme_font_override("font", _cached_hint_font)
-	_hint_label.add_theme_font_size_override("font_size", 14)
+	_hint_label.add_theme_font_size_override("font_size", 16)
 	_hint_label.add_theme_color_override("font_color", Color(0.92, 0.85, 0.70, 0.96))
 	_hint_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04, 0.95))
 	_hint_label.add_theme_constant_override("outline_size", 3)

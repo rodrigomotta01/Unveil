@@ -13,7 +13,9 @@ const TEX_VILLAGE_PROPS_PATH: String = "res://assets/sprites/environment/Village
 const TEX_DUNGEON_CASTLE_PATH: String = "res://assets/sprites/environment/DungeonCastle.png"
 const FOG_SHADER_PATH: String = "res://shaders/fog.gdshader"
 const VIGNETTE_SHADER_PATH: String = "res://shaders/vignette_atmosphere.gdshader"
-const FONT_ONBOARDING_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const TEX_MID_ARCHES_PATH: String = "res://assets/backgrounds/Background-fase3/sanctuary_mid_arches.png"
+const TEX_NEAR_PILLARS_PATH: String = "res://assets/backgrounds/Background-fase3/sanctuary_near_pillars.png"
+const FONT_ONBOARDING_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 const COLOR_ONBOARDING_IVORY := Color(0.92, 0.88, 0.80, 0.94)
 
 # Measured regions in Village Props.png (1024x1024)
@@ -34,11 +36,13 @@ const DC_KNIGHT_STATUE := Rect2(0, 412, 32, 36)
 
 static var _cached_torch_frames: SpriteFrames = null
 static var _cached_onboarding_font: Font = null
+static var _cached_pixel_tex: Texture2D = null
 
 
 static func clear_caches() -> void:
 	_cached_torch_frames = null
 	_cached_onboarding_font = null
+	_cached_pixel_tex = null
 
 
 class RuinsAtmosphereRuntime extends Node:
@@ -117,10 +121,11 @@ class RuinsAtmosphereRuntime extends Node:
 				continue
 			var base_e: float = float(item.get("energy", 1.0))
 			var phase: float = float(item.get("phase", 0.0))
+			var amp: float = float(item.get("amp", 1.0))
 			if calm:
 				light.energy = base_e
 			else:
-				var flick: float = sin(_time * 6.8 + phase) * 0.08 + sin(_time * 12.9 + phase * 1.5) * 0.05
+				var flick: float = (sin(_time * 6.8 + phase) * 0.08 + sin(_time * 12.9 + phase * 1.5) * 0.05) * amp
 				light.energy = maxf(0.28, base_e + flick)
 
 		if is_instance_valid(ambient_emitter):
@@ -161,17 +166,21 @@ class RuinsAtmosphereRuntime extends Node:
 		return is_instance_valid(_game_state) and bool(_game_state.get("reduced_flashes"))
 
 	func _get_focus_position() -> Vector2:
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			var cam: Camera2D = vp.get_camera_2d()
+			if is_instance_valid(cam):
+				return cam.get_screen_center_position()
 		if is_instance_valid(player_ref):
 			return player_ref.global_position
-		var cam: Camera2D = get_viewport().get_camera_2d()
-		if is_instance_valid(cam):
-			return cam.get_screen_center_position()
 		return Vector2.ZERO
 
 
 static func decorate(level: Node2D) -> void:
 	if not is_instance_valid(level) or level.get_node_or_null("LevelDecorations") != null:
 		return
+
+	_mount_ruins_parallax_layers(level)
 
 	var root := Node2D.new()
 	root.name = "LevelDecorations"
@@ -238,17 +247,19 @@ static func decorate(level: Node2D) -> void:
 			COLOR_ONBOARDING_IVORY
 		)
 
-	# 3. Arcane Violet Ruin Braziers + Warm Gold Checkpoint Braziers + Moonlight Shafts
+	# 3. Arcane Violet Ruin Braziers + Warm Gold Checkpoint Braziers + Wall Sconces + Moonlight Shafts
 	var arcane_braziers: Array[Vector2] = [
 		Vector2(160, 480),
 		Vector2(552, 480),
 		Vector2(960, 480),
 		Vector2(1840, 416),
+		Vector2(2020, 416),
 		Vector2(2432, 384),
 		Vector2(3424, 384),
 		Vector2(3640, 256),
 		Vector2(4048, 384),
 		Vector2(4656, 384),
+		Vector2(4960, 352),
 		Vector2(5584, 352),
 		Vector2(5904, 352),
 	]
@@ -258,6 +269,31 @@ static func decorate(level: Node2D) -> void:
 	for j: int in range(2):
 		var cpos: Vector2 = Vector2(1520, 448) if j == 0 else Vector2(3152, 384)
 		_add_torch(root, runtime, vp_tex, cpos, checkpoint_flame, checkpoint_light, 1.20, 3.1, float(j) * 2.11)
+
+	# Intentional flickering wall sconces & moonlit archway light pools at key platforms, combat halls & checkpoints
+	var ruins_accent_lights: Array[Dictionary] = [
+		{"pos": Vector2(112, 392), "color": Color(1.0, 0.78, 0.42, 1.0), "energy": 1.05, "scale": 2.9, "amp": 1.1},
+		{"pos": Vector2(300, 444), "color": Color(0.76, 0.66, 1.0, 1.0), "energy": 0.96, "scale": 2.7, "amp": 0.85},
+		{"pos": Vector2(1120, 430), "color": Color(1.0, 0.74, 0.38, 1.0), "energy": 1.06, "scale": 2.8, "amp": 1.15},
+		{"pos": Vector2(1520, 388), "color": Color(1.0, 0.82, 0.46, 1.0), "energy": 0.92, "scale": 3.2, "amp": 0.9},
+		{"pos": Vector2(2576, 280), "color": Color(0.74, 0.62, 1.0, 1.0), "energy": 1.10, "scale": 3.1, "amp": 1.0},
+		{"pos": Vector2(3152, 326), "color": Color(1.0, 0.82, 0.46, 1.0), "energy": 0.94, "scale": 3.2, "amp": 0.9},
+		{"pos": Vector2(3744, 310), "color": Color(0.95, 0.72, 0.52, 1.0), "energy": 1.14, "scale": 3.4, "amp": 1.05},
+		{"pos": Vector2(4336, 336), "color": Color(0.72, 0.60, 1.0, 1.0), "energy": 1.04, "scale": 3.0, "amp": 0.95},
+		{"pos": Vector2(5824, 290), "color": Color(0.92, 0.82, 1.0, 1.0), "energy": 1.18, "scale": 3.5, "amp": 0.85},
+	]
+	for k: int in range(ruins_accent_lights.size()):
+		var al: Dictionary = ruins_accent_lights[k]
+		_add_accent_light(
+			root,
+			runtime,
+			al["pos"] as Vector2,
+			al["color"] as Color,
+			float(al["energy"]),
+			float(al["scale"]),
+			float(k) * 1.43 + 0.7,
+			float(al["amp"])
+		)
 
 	var ruins_moonbeam := Color(0.72, 0.68, 1.0, 1.0)
 	for mb: Dictionary in [
@@ -271,22 +307,14 @@ static func decorate(level: Node2D) -> void:
 	# 4. Lunar Fragment Glow Halos
 	_attach_coin_halos(level)
 
-	# 5. Lore Shrines #3 & #4 (exact preserved IDs!)
+	# 5. Lore Shrine (2/3 — strictly 1 grounded altar per stage)
 	_add_lore_shrine(
 		root,
 		runtime,
 		Vector2(300, 480),
-		"lore_03_columns",
+		"lore_02",
 		"As Colunas Caídas",
 		"Aqui erguia-se o Pórtico da Vigília. Quando a pedra esqueceu a luz, as plataformas adormeceram à espera de um feixe que as despertasse."
-	)
-	_add_lore_shrine(
-		root,
-		runtime,
-		Vector2(3744, 256),
-		"lore_04_guardians",
-		"Os Guardiões Corrompidos",
-		"Cavaleiros jurados a proteger o Santuário vestiram o Véu como armadura eterna. Sem a Lanterna, nenhuma lâmina atravessa seu juramento."
 	)
 
 	# 6. Volumetric Indigo-Violet Fog Bands
@@ -295,15 +323,15 @@ static func decorate(level: Node2D) -> void:
 	_add_fog_band(root, Vector2(3400, 300), Vector2(1400, 175), Color(0.58, 0.52, 0.94, 0.22), 0.018, 2.3)
 	_add_fog_band(root, Vector2(4800, 290), Vector2(1300, 170), Color(0.60, 0.54, 0.95, 0.22), -0.015, 2.3)
 
-	# 7. Arcane Violet Dust Particles & Cinematic Vignette
+	# 7. Pale-Violet / Lunar Arcane Dust Motes (2px pixel squares, low alpha, peaceful drift) & Vignette
 	runtime.ambient_emitter = _create_ambient_particles(
 		root,
-		34,
-		Color(0.76, 0.64, 1.0, 0.88),
-		Vector2(8.0, -22.0),
-		12.0,
-		26.0,
-		2.6
+		42,
+		Color(0.84, 0.78, 1.0, 0.48),
+		Vector2(4.0, -6.0),
+		6.0,
+		16.0,
+		1.5
 	)
 	runtime.vignette_material = _mount_vignette(level, Color(0.06, 0.04, 0.14, 1.0), 0.28)
 
@@ -311,6 +339,92 @@ static func decorate(level: Node2D) -> void:
 # ==============================================================================
 # INTERNAL HELPERS
 # ==============================================================================
+
+static func _mount_ruins_parallax_layers(level: Node2D) -> void:
+	var bg_container: Node = level.get_node_or_null("ParallaxBackground")
+	if not is_instance_valid(bg_container):
+		bg_container = level
+	if bg_container.get_node_or_null("ParallaxRuinsMidArches") != null:
+		return
+
+	# Keep existing approved Fase 2 sky intact (z_index = -12) and add 2 intermediate architectural layers
+	var layer_specs: Array[Dictionary] = [
+		{
+			"name": "ParallaxRuinsMidArches",
+			"path": TEX_MID_ARCHES_PATH,
+			"z": -10,
+			"scroll": Vector2(0.34, 0.08),
+			"tint": Color(0.55, 0.58, 0.85, 0.42),
+		},
+		{
+			"name": "ParallaxRuinsNearPillars",
+			"path": TEX_NEAR_PILLARS_PATH,
+			"z": -8,
+			"scroll": Vector2(0.58, 0.12),
+			"tint": Color(0.40, 0.42, 0.68, 0.50),
+		},
+	]
+	for spec: Dictionary in layer_specs:
+		var tex: Texture2D = load(String(spec["path"])) as Texture2D
+		if tex == null:
+			continue
+		var layer := Parallax2D.new()
+		layer.name = String(spec["name"])
+		layer.z_index = int(spec["z"])
+		layer.scroll_scale = spec["scroll"] as Vector2
+		layer.repeat_size = Vector2(1344.0, 0.0)
+		layer.repeat_times = 4
+
+		var spr := Sprite2D.new()
+		spr.name = "LayerSprite"
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = false
+		spr.position = Vector2(-200.0, -40.0)
+		spr.scale = Vector2(2.1, 2.1)
+		spr.modulate = spec["tint"] as Color
+		layer.add_child(spr)
+		bg_container.add_child(layer)
+
+
+static func _add_accent_light(
+	root: Node2D,
+	runtime: RuinsAtmosphereRuntime,
+	pos: Vector2,
+	light_color: Color,
+	light_energy: float,
+	light_scale: float,
+	phase: float,
+	flicker_amp: float = 1.0
+) -> PointLight2D:
+	var light := PointLight2D.new()
+	light.name = "RuinsAccentLight"
+	light.position = pos
+	light.texture = _get_radial_light_texture(root, 128)
+	light.color = light_color
+	light.energy = light_energy
+	light.texture_scale = light_scale
+	light.range_z_min = -4
+	light.range_z_max = 6
+	light.shadow_enabled = false
+	root.add_child(light)
+	runtime.torch_lights.append({
+		"light": light,
+		"energy": light_energy,
+		"phase": phase,
+		"amp": flicker_amp,
+	})
+	return light
+
+
+static func _get_pixel_square_texture(size: int = 2) -> Texture2D:
+	if _cached_pixel_tex != null:
+		return _cached_pixel_tex
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	_cached_pixel_tex = ImageTexture.create_from_image(img)
+	return _cached_pixel_tex
+
 
 static func _get_radial_light_texture(context_node: Node, size: int = 128) -> Texture2D:
 	var fx: Node = context_node.get_node_or_null("/root/EffectsManager")
@@ -663,15 +777,17 @@ static func _create_ambient_particles(
 	scale_max: float
 ) -> CPUParticles2D:
 	var emitter := CPUParticles2D.new()
-	emitter.name = "AmbientParticles"
+	emitter.name = "LunarArcaneDustMotes"
 	emitter.z_index = 2
+	emitter.texture = _get_pixel_square_texture(2)
+	emitter.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	emitter.amount = amount
-	emitter.lifetime = 5.0
-	emitter.preprocess = 2.0
+	emitter.lifetime = 6.0
+	emitter.preprocess = 2.5
 	emitter.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	emitter.emission_rect_extents = Vector2(560.0, 270.0)
-	emitter.direction = Vector2(0.15, -1.0)
-	emitter.spread = 48.0
+	emitter.emission_rect_extents = Vector2(620.0, 310.0)
+	emitter.direction = Vector2(0.2, -1.0).normalized()
+	emitter.spread = 110.0
 	emitter.gravity = gravity
 	emitter.initial_velocity_min = vel_min
 	emitter.initial_velocity_max = vel_max
@@ -681,9 +797,10 @@ static func _create_ambient_particles(
 	grad.colors = PackedColorArray([
 		Color(color.r, color.g, color.b, 0.0),
 		Color(color.r, color.g, color.b, color.a),
+		Color(color.r, color.g, color.b, color.a * 0.72),
 		Color(color.r, color.g, color.b, 0.0),
 	])
-	grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.28, 0.72, 1.0])
 	emitter.color_ramp = grad
 	root.add_child(emitter)
 	return emitter

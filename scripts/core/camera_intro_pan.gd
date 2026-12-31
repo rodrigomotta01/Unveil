@@ -1,7 +1,7 @@
 extends Node2D
 class_name CameraIntroPan
 
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 static var _cached_skip_font: Font = null
 
 @export var enabled: bool = true
@@ -219,7 +219,7 @@ func _show_skip_prompt() -> void:
 	label.offset_bottom = -18.0
 	if _cached_skip_font != null:
 		label.add_theme_font_override("font", _cached_skip_font)
-	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_font_size_override("font_size", 17)
 	label.add_theme_color_override("font_color", Color(0.90, 0.85, 0.74, 0.88))
 	label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04, 0.90))
 	label.add_theme_constant_override("outline_size", 2)

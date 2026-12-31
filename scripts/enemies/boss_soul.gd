@@ -236,5 +236,5 @@ func _on_body_entered(body: Node2D) -> void:
 		if body.get("_dash_timer") != null and float(body.get("_dash_timer")) > 0.0:
 			return
 		if body.has_method("damage"):
-			body.damage(global_position)
+			body.damage(global_position, self)
 			die()

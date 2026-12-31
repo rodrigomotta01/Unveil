@@ -9,8 +9,8 @@ const PLAQUE_LAYER_NAME: String = "ActiveLorePlaque"
 const PLAQUE_DURATION: float = 6.8
 
 const TEX_ALTAR_PIXEL_PATH: String = "res://assets/sprites/environment/altar_lore_pixel.png"
-const FONT_PIRATA_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_PIRATA_PATH: String = "res://assets/fonts/Chomsky.otf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 const TEX_DARK_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/panel_dark_filigree.png"
 const TEX_DIVIDER_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/divider_filigree.png"
 const TEX_ICON_LORE_PATH: String = "res://assets/sprites/ui/gothic/icon_lore.png"
@@ -70,6 +70,18 @@ static func _ensure_ui_assets() -> void:
 
 
 func _ready() -> void:
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		for existing_node: Node in tree.get_nodes_in_group("lore_shrine"):
+			if existing_node != self and is_instance_valid(existing_node) and not existing_node.is_queued_for_deletion():
+				visible = false
+				monitoring = false
+				monitorable = false
+				set_process(false)
+				queue_free()
+				return
+	add_to_group("lore_shrine")
+
 	z_index = 0
 	collision_layer = 0
 	collision_mask = 2
@@ -94,6 +106,12 @@ func _snap_to_floor_deferred() -> void:
 	await tree.physics_frame
 	if not is_instance_valid(self):
 		return
+	tree = get_tree()
+	if tree == null:
+		return
+	await tree.physics_frame
+	if not is_instance_valid(self):
+		return
 	var snapped: Variant = _snap_to_floor(global_position)
 	if snapped is Vector2:
 		global_position = snapped as Vector2
@@ -106,8 +124,8 @@ func _snap_to_floor(world_pos: Vector2) -> Variant:
 	var space_state: PhysicsDirectSpaceState2D = world_2d.direct_space_state
 	if space_state == null:
 		return null
-	var origin: Vector2 = world_pos + Vector2(0.0, -48.0)
-	var target: Vector2 = world_pos + Vector2(0.0, 180.0)
+	var origin: Vector2 = world_pos + Vector2(0.0, -64.0)
+	var target: Vector2 = origin + Vector2(0.0, 400.0)
 	var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
@@ -333,14 +351,15 @@ func _show_lore_plaque() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	margin.offset_top = -256.0
+	margin.offset_top = -270.0
 	margin.offset_bottom = -24.0
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 190)
-	margin.add_theme_constant_override("margin_right", 190)
+	margin.add_theme_constant_override("margin_left", 150)
+	margin.add_theme_constant_override("margin_right", 150)
 
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if _cached_filigree_tex != null:
@@ -352,28 +371,38 @@ func _show_lore_plaque() -> void:
 		style.texture_margin_bottom = 18.0
 		style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 		style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-		style.content_margin_left = 30.0
-		style.content_margin_right = 30.0
-		style.content_margin_top = 20.0
-		style.content_margin_bottom = 16.0
+		style.content_margin_left = 16.0
+		style.content_margin_right = 16.0
+		style.content_margin_top = 14.0
+		style.content_margin_bottom = 12.0
 		panel.add_theme_stylebox_override("panel", style)
 	else:
 		var fallback := StyleBoxFlat.new()
 		fallback.bg_color = Color(0.08, 0.065, 0.10, 0.95)
 		fallback.border_color = COLOR_PLAQUE_TITLE_GOLD
 		fallback.set_border_width_all(2)
-		fallback.content_margin_left = 30.0
-		fallback.content_margin_right = 30.0
-		fallback.content_margin_top = 20.0
-		fallback.content_margin_bottom = 16.0
+		fallback.content_margin_left = 16.0
+		fallback.content_margin_right = 16.0
+		fallback.content_margin_top = 14.0
+		fallback.content_margin_bottom = 12.0
 		panel.add_theme_stylebox_override("panel", fallback)
+
+	var inner_margin := MarginContainer.new()
+	inner_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner_margin.add_theme_constant_override("margin_left", 28)
+	inner_margin.add_theme_constant_override("margin_right", 28)
+	inner_margin.add_theme_constant_override("margin_top", 8)
+	inner_margin.add_theme_constant_override("margin_bottom", 8)
 
 	var vbox := VBoxContainer.new()
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 8)
 
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_theme_constant_override("separation", 10)
 
@@ -419,6 +448,8 @@ func _show_lore_plaque() -> void:
 	body_lbl.text = "“%s”" % lore_text
 	body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_lbl.custom_minimum_size = Vector2(280.0, 0.0)
 	body_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _cached_pixel_font != null:
 		body_lbl.add_theme_font_override("font", _cached_pixel_font)
@@ -435,6 +466,7 @@ func _show_lore_plaque() -> void:
 	close_prompt.name = "ClosePromptLabel"
 	close_prompt.text = "▼ [E / ESC] Fechar"
 	close_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close_prompt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _cached_pixel_font != null:
 		close_prompt.add_theme_font_override("font", _cached_pixel_font)
@@ -445,7 +477,8 @@ func _show_lore_plaque() -> void:
 	close_prompt.add_theme_constant_override("shadow_offset_y", 1)
 	vbox.add_child(close_prompt)
 
-	panel.add_child(vbox)
+	inner_margin.add_child(vbox)
+	panel.add_child(inner_margin)
 	margin.add_child(panel)
 	layer.add_child(margin)
 	host.add_child(layer)

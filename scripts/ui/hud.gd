@@ -7,13 +7,14 @@ extends CanvasLayer
 ## hanging ruby life gems, lantern energy bar — NO dash bar), filigree top-right
 ## counters, ceremonial gold-ruled area banners, and an ornate boss health bar.
 
-const FONT_PIRATA_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_PIRATA_PATH: String = "res://assets/fonts/Chomsky.otf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 
 const TEX_LANTERN_FRAME_PATH: String = "res://assets/sprites/ui/gothic/hud_bar_lantern_frame.png"
 const TEX_BOSS_FRAME_PATH: String = "res://assets/sprites/ui/gothic/boss_bar_ornate_frame.png"
 const TEX_PANEL_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/panel_dark_filigree.png"
 const TEX_ICON_LANTERN_PATH: String = "res://assets/sprites/ui/gothic/icon_lantern.png"
+const TEX_ICON_LANTERN_OVERHEAT_PATH: String = "res://assets/sprites/ui/gothic/icon_lantern_overheat.png"
 const TEX_ICON_LORE_PATH: String = "res://assets/sprites/ui/gothic/icon_lore.png"
 const TEX_COIN_PATH: String = "res://assets/sprites/environment/coin-lua.png"
 
@@ -47,7 +48,7 @@ var _hud_root: Control = null
 # Top-left Lantern energy bar (tucked below original gilded lifebar & skulls)
 var _battery_bar: ProgressBar = null
 var _battery_fill_sb: StyleBoxFlat = null
-var _battery_extinct_label: Label = null
+var _battery_overheat_icon: TextureRect = null
 
 # Top-right level name, filigree counter box (coins + optional lore), frameless combo
 var _level_label: Label = null
@@ -308,13 +309,17 @@ func _build_top_left_vitals() -> void:
 	_battery_bar.add_theme_stylebox_override("fill", _battery_fill_sb)
 	lantern_holder.add_child(_battery_bar)
 
-	_battery_extinct_label = Label.new()
-	_battery_extinct_label.name = "LanternExtinctLabel"
-	_battery_extinct_label.text = "EXTINTA"
-	_battery_extinct_label.visible = false
-	_battery_extinct_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_style_label(_battery_extinct_label, _font_pixel, 11, COLOR_CRIMSON_BRIGHT, 1, 2)
-	lantern_row.add_child(_battery_extinct_label)
+	_battery_overheat_icon = TextureRect.new()
+	_battery_overheat_icon.name = "LanternOverheatIcon"
+	_battery_overheat_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_battery_overheat_icon.texture = load(TEX_ICON_LANTERN_OVERHEAT_PATH) as Texture2D
+	_battery_overheat_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_battery_overheat_icon.custom_minimum_size = Vector2(20.0, 20.0)
+	_battery_overheat_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_battery_overheat_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_battery_overheat_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_battery_overheat_icon.visible = false
+	lantern_row.add_child(_battery_overheat_icon)
 
 
 # --- TOP-RIGHT: LEVEL NAME, FILIGREE COUNTER BOX & COMBO ---
@@ -401,7 +406,7 @@ func _build_top_right_status() -> void:
 	_coin_label.text = "0"
 	_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_coin_label.custom_minimum_size = Vector2(20.0, 0.0)
-	_style_label(_coin_label, _font_pixel, 16, Color("#DCEAF8"), 1, 2)
+	_style_label(_coin_label, _font_pixel, 18, Color("#DCEAF8"), 1, 2)
 	counter_row.add_child(_coin_label)
 
 	# Lore counter kept hidden to avoid top-right HUD clutter
@@ -434,7 +439,7 @@ func _build_top_right_status() -> void:
 	_lore_label = Label.new()
 	_lore_label.name = "LoreCountLabel"
 	_lore_label.text = "0/6"
-	_style_label(_lore_label, _font_pixel, 13, COLOR_MUTED, 1, 1)
+	_style_label(_lore_label, _font_pixel, 15, COLOR_MUTED, 1, 2)
 	_lore_group.add_child(_lore_label)
 
 	# Ultra-clean frameless Combo Counter (only visible when combo >= 2: "x2", "x3", ...)
@@ -454,14 +459,14 @@ func _build_top_right_status() -> void:
 
 	_combo_label = Label.new()
 	_combo_label.text = "x2"
-	_style_label(_combo_label, _font_pirata, 22, COLOR_GOLD, 2, 2)
+	_style_label(_combo_label, _font_pirata, 24, COLOR_GOLD, 2, 2)
 	combo_top.add_child(_combo_label)
 
 	_combo_mult_label = Label.new()
 	_combo_mult_label.text = ""
 	_combo_mult_label.visible = false
 	_combo_mult_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_style_label(_combo_mult_label, _font_pixel, 13, COLOR_MUTED, 1, 1)
+	_style_label(_combo_mult_label, _font_pixel, 15, COLOR_MUTED, 1, 2)
 	combo_top.add_child(_combo_mult_label)
 
 	_combo_timer_bar = ProgressBar.new()
@@ -635,7 +640,7 @@ func _build_boss_hud() -> void:
 	_boss_broken_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_boss_broken_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_broken_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_label(_boss_broken_label, _font_pixel, 12, COLOR_GOLD, 1, 2)
+	_style_label(_boss_broken_label, _font_pixel, 15, COLOR_GOLD, 1, 2)
 	armor_slot.add_child(_boss_broken_label)
 
 
@@ -767,19 +772,27 @@ func _get_combo_color(combo: int) -> Color:
 # --- PER-FRAME VISUAL UPDATES ---
 
 func _update_battery_visuals() -> void:
-	if not is_instance_valid(_battery_bar) or not is_instance_valid(_battery_extinct_label):
+	if not is_instance_valid(_battery_bar):
 		return
 
-	_battery_extinct_label.visible = _battery_overheated
+	if is_instance_valid(_battery_overheat_icon):
+		_battery_overheat_icon.visible = _battery_overheated
 
 	if _battery_overheated:
 		var pulse_speed: float = 2.4 if GameState.reduced_flashes else 5.2
-		var pulse: float = 0.70 + 0.30 * (0.5 + 0.5 * sin(_pulse_time * pulse_speed))
+		var wave: float = 0.5 + 0.5 * sin(_pulse_time * pulse_speed)
+		var pulse: float = 0.72 + 0.28 * wave
 		if _battery_fill_sb != null:
 			_battery_fill_sb.bg_color = COLOR_LANTERN_OVERHEAT
 			_battery_fill_sb.border_color = Color("#FF7575")
 		_battery_bar.modulate = Color(1.0, 0.85, 0.85, pulse)
-		_battery_extinct_label.modulate.a = pulse
+		if is_instance_valid(_battery_overheat_icon):
+			_battery_overheat_icon.modulate = Color(
+				1.0,
+				lerpf(0.32, 0.76, wave),
+				lerpf(0.22, 0.28, wave),
+				pulse
+			)
 	elif _battery_ratio < 0.22:
 		var flicker_speed: float = 3.0 if GameState.reduced_flashes else 7.2
 		var alpha: float = lerpf(0.66, 1.0, 0.5 + 0.5 * sin(_pulse_time * flicker_speed))

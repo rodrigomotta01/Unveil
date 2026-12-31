@@ -5,8 +5,8 @@ extends CanvasLayer
 ## pauses gameplay while open, maintains full mouse/keyboard/gamepad navigation,
 ## and presents 3 hand-inked cream parchment tarot cards with woodcut illustrations.
 
-const FONT_PIRATA_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_PIRATA_PATH: String = "res://assets/fonts/Chomsky.otf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 
 const TEX_CARD_TAROT_PATH: String = "res://assets/sprites/ui/gothic/card_dark_pixel.png"
 const TEX_PANEL_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/panel_dark_filigree.png"
@@ -267,8 +267,10 @@ func _build_ui() -> void:
 	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _font_pixel != null:
 		_points_label.add_theme_font_override("font", _font_pixel)
-	_points_label.add_theme_font_size_override("font_size", 16)
+	_points_label.add_theme_font_size_override("font_size", 18)
 	_points_label.add_theme_color_override("font_color", COLOR_GOLD)
+	_points_label.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.94))
+	_points_label.add_theme_constant_override("outline_size", 2)
 	_points_plate.add_child(_points_label)
 
 	_forge_button = Button.new()
@@ -278,7 +280,7 @@ func _build_ui() -> void:
 	_forge_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_forge_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_forge_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_style_parchment_button(_forge_button, 15)
+	_style_parchment_button(_forge_button, 17)
 	_forge_button.pressed.connect(_on_forge_pressed)
 	badge_row.add_child(_forge_button)
 
@@ -303,14 +305,14 @@ func _build_ui() -> void:
 	_close_button.custom_minimum_size = Vector2(210.0, 42.0)
 	_close_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_style_parchment_button(_close_button)
+	_style_parchment_button(_close_button, 18)
 	_close_button.pressed.connect(close_menu)
 	footer_center.add_child(_close_button)
 
 	_wire_focus_neighbors()
 
 
-func _style_parchment_button(btn: Button, font_size: int = 16) -> void:
+func _style_parchment_button(btn: Button, font_size: int = 17) -> void:
 	if _font_pixel != null:
 		btn.add_theme_font_override("font", _font_pixel)
 	btn.add_theme_font_size_override("font_size", font_size)
@@ -319,6 +321,8 @@ func _style_parchment_button(btn: Button, font_size: int = 16) -> void:
 	btn.add_theme_color_override("font_focus_color", COLOR_GOLD)
 	btn.add_theme_color_override("font_pressed_color", COLOR_GOLD)
 	btn.add_theme_color_override("font_disabled_color", COLOR_INK_MUTED)
+	btn.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.94))
+	btn.add_theme_constant_override("outline_size", 2)
 
 	var tex_normal: Texture2D = load(TEX_BTN_PARCHMENT_NORMAL_PATH) as Texture2D
 	var tex_hover: Texture2D = load(TEX_BTN_PARCHMENT_HOVER_PATH) as Texture2D
@@ -454,6 +458,8 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 		level_lbl.add_theme_font_override("font", _font_pixel)
 	level_lbl.add_theme_font_size_override("font_size", 18)
 	level_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	level_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.94))
+	level_lbl.add_theme_constant_override("outline_size", 2)
 	card_col.add_child(level_lbl)
 
 	# 4. Concise 1-line description
@@ -466,8 +472,10 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 	desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if _font_pixel != null:
 		desc_lbl.add_theme_font_override("font", _font_pixel)
-	desc_lbl.add_theme_font_size_override("font_size", 14)
+	desc_lbl.add_theme_font_size_override("font_size", 16)
 	desc_lbl.add_theme_color_override("font_color", COLOR_INK_WARM)
+	desc_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.94))
+	desc_lbl.add_theme_constant_override("outline_size", 2)
 	card_col.add_child(desc_lbl)
 
 	# Expanding spacer pushes action buttons to the exact same bottom Y on all 3 cards
@@ -484,7 +492,7 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 	action_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	action_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	action_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_style_parchment_button(action_btn, 15)
+	_style_parchment_button(action_btn, 17)
 	action_btn.pressed.connect(_on_upgrade_pressed.bind(key))
 	action_btn.mouse_entered.connect(_on_card_highlight.bind(key, true))
 	action_btn.mouse_exited.connect(_on_card_highlight.bind(key, false))

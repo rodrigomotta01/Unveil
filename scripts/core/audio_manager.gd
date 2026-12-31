@@ -398,6 +398,7 @@ func _generate_procedural_sfx() -> void:
 	_register_procedural_if_missing("sword_sheathe", _synth_sword_sheathe(rng))
 	_register_procedural_if_missing("heal", _synth_heal())
 	_register_procedural_if_missing("arena_seal", _synth_arena_seal(rng))
+	_register_procedural_if_missing("parry_clang", _synth_parry_clang(rng))
 
 
 func _register_procedural_if_missing(key: String, stream: AudioStreamWAV) -> void:
@@ -646,23 +647,65 @@ func _synth_lore() -> AudioStreamWAV:
 
 
 func _synth_boss_roar(rng: RandomNumberGenerator) -> AudioStreamWAV:
-	var duration: float = 0.86
+	var duration: float = 0.65
 	var count: int = int(duration * PROCEDURAL_SAMPLE_RATE)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var phase: float = 0.0
+	var brass_phase: float = 0.0
 	var lp: float = 0.0
 
 	for i: int in range(count):
 		var t: float = float(i) / float(PROCEDURAL_SAMPLE_RATE)
 		var progress: float = t / duration
-		var base_freq: float = lerpf(118.0, 54.0, pow(progress, 0.85))
-		var fm: float = sin(TAU * 28.0 * t) * 22.0
-		phase += TAU * maxf(30.0, base_freq + fm) / float(PROCEDURAL_SAMPLE_RATE)
-		var env: float = minf(1.0, progress * 9.0) * exp(-maxf(0.0, progress - 0.18) * 3.4)
-		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.24)
-		var growl: float = sin(phase) * 0.58 + sin(phase * 2.01) * 0.28 + lp * 0.42
-		samples[i] = growl * env * 0.92
+		var base_freq: float = lerpf(112.0, 52.0, pow(progress, 0.80))
+		var fm: float = sin(TAU * 24.0 * t) * 18.0
+		phase += TAU * maxf(28.0, base_freq + fm) / float(PROCEDURAL_SAMPLE_RATE)
+		var brass_freq: float = lerpf(82.41, 65.41, pow(progress, 0.65))
+		brass_phase += TAU * brass_freq / float(PROCEDURAL_SAMPLE_RATE)
+		var env: float = minf(1.0, progress * 11.0) * exp(-maxf(0.0, progress - 0.16) * 3.6)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.22)
+		var low_brass: float = (sin(brass_phase) * 0.45 + sin(brass_phase * 2.0) * 0.30 + sin(brass_phase * 3.0) * 0.18)
+		var growl: float = sin(phase) * 0.50 + sin(phase * 2.01) * 0.24 + lp * 0.38
+		samples[i] = (growl * 0.62 + low_brass * 0.55) * env * 0.92
+
+	# Subtle cathedral echo tail
+	var delay_samples: int = int(0.11 * PROCEDURAL_SAMPLE_RATE)
+	for i: int in range(delay_samples, count):
+		samples[i] += samples[i - delay_samples] * 0.32
+
+	return _build_wav(samples)
+
+
+func _synth_parry_clang(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var duration: float = 0.28
+	var count: int = int(duration * PROCEDURAL_SAMPLE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var phase_a: float = 0.0
+	var phase_b: float = 0.0
+	var phase_c: float = 0.0
+	var prev_noise: float = 0.0
+
+	for i: int in range(count):
+		var t: float = float(i) / float(PROCEDURAL_SAMPLE_RATE)
+		var progress: float = t / duration
+		var freq_a: float = lerpf(2180.0, 1960.0, pow(progress, 0.45))
+		var freq_b: float = freq_a * 1.505
+		var freq_c: float = freq_a * 2.38
+		phase_a += TAU * freq_a / float(PROCEDURAL_SAMPLE_RATE)
+		phase_b += TAU * freq_b / float(PROCEDURAL_SAMPLE_RATE)
+		phase_c += TAU * freq_c / float(PROCEDURAL_SAMPLE_RATE)
+
+		var raw: float = rng.randf_range(-1.0, 1.0)
+		var transient: float = (raw - prev_noise * 0.85) * exp(-progress * 44.0) * 0.52
+		prev_noise = raw
+
+		var ring_env: float = minf(1.0, progress * 35.0) * exp(-progress * 5.8)
+		var chime_env: float = minf(1.0, progress * 24.0) * exp(-progress * 4.2)
+		var steel: float = (sin(phase_a) * 0.48 + sin(phase_b) * 0.32 + sin(phase_c) * 0.18) * ring_env
+		var chime: float = (sin(TAU * 1318.51 * t) * 0.28 + sin(TAU * 2637.02 * t) * 0.16) * chime_env
+		samples[i] = (steel + chime + transient) * 0.90
 
 	return _build_wav(samples)
 

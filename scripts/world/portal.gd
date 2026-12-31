@@ -1,7 +1,8 @@
 class_name Portal
 extends Node2D
 
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
+const LUNAR_WHITE_COLOR := Color(0.92, 0.97, 1.0, 1.0)
 
 static var _cached_prompt_font: Font = null
 
@@ -76,13 +77,14 @@ func _start_transition() -> void:
 	AudioManager.play_sfx("portal")
 	EffectsManager.spawn_burst_particles(
 		global_position,
-		Color(0.75, 0.48, 1.0),
-		18,
-		130.0,
-		-35.0,
-		3.0
+		LUNAR_WHITE_COLOR,
+		26,
+		160.0,
+		-42.0,
+		3.4
 	)
-	EffectsManager.shake(0.22, 0.25)
+	EffectsManager.flash_screen(Color(LUNAR_WHITE_COLOR.r, LUNAR_WHITE_COLOR.g, LUNAR_WHITE_COLOR.b, 0.48), 0.28)
+	EffectsManager.shake(0.24, 0.28)
 
 	if is_instance_valid(portal_animation):
 		portal_animation.play("default")
@@ -92,36 +94,53 @@ func _start_transition() -> void:
 		if "invencivel" in player:
 			player.invencivel = true
 
-	await tree.create_timer(0.7).timeout
+	await tree.create_timer(0.45).timeout
 	if not is_inside_tree() or not is_instance_valid(self):
 		return
 
 	if is_instance_valid(player):
 		player.visible = false
 
-	tree = get_tree()
-	if tree == null:
-		return
-	await tree.create_timer(0.55).timeout
-	if not is_inside_tree() or not is_instance_valid(self):
-		return
-
-	var fade_self := create_tween()
-	fade_self.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	fade_self.tween_property(self, "modulate:a", 0.0, 0.25)
-	await fade_self.finished
-	if not is_inside_tree() or not is_instance_valid(self):
-		return
-
 	if next_scene_path != "" and ResourceLoader.exists(next_scene_path):
 		var target_path: String = next_scene_path
+		tree = get_tree()
+		if tree == null:
+			_is_transitioning = false
+			return
+
+		var overlay_layer := CanvasLayer.new()
+		overlay_layer.name = "PortalLunarTransition"
+		overlay_layer.layer = 105
+		overlay_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+
+		var lunar_rect := ColorRect.new()
+		var base_tint: Color = Color(0.76, 0.82, 0.90, 0.0) if GameState.reduced_flashes else Color(LUNAR_WHITE_COLOR.r, LUNAR_WHITE_COLOR.g, LUNAR_WHITE_COLOR.b, 0.0)
+		lunar_rect.color = base_tint
+		lunar_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lunar_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		overlay_layer.add_child(lunar_rect)
+		tree.root.add_child(overlay_layer)
+
+		var fade_in := overlay_layer.create_tween()
+		fade_in.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		fade_in.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fade_in.tween_property(lunar_rect, "color:a", 1.0, 0.45)
+		await fade_in.finished
+		if not is_instance_valid(overlay_layer):
+			return
+
 		GameState.set_current_level(target_path)
 		GameState.reset_combo()
-		EffectsManager.fade_transition(func() -> void:
-			var active_tree := get_tree()
-			if active_tree != null:
-				active_tree.change_scene_to_file(target_path)
-		, 0.42)
+
+		var fade_out := overlay_layer.create_tween()
+		fade_out.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		fade_out.tween_interval(0.08)
+		fade_out.tween_property(lunar_rect, "color:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		fade_out.tween_callback(overlay_layer.queue_free)
+
+		var active_tree := overlay_layer.get_tree()
+		if active_tree != null:
+			active_tree.change_scene_to_file(target_path)
 	else:
 		_is_transitioning = false
 

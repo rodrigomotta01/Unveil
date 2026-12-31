@@ -7,12 +7,12 @@ extends RefCounted
 ## Castlevania: Belmont's Curse (forged iron, tarnished brass, dried blood crimson,
 ## and chiseled serif typography). Zero neon accents, zero SaaS rounded cards.
 
-const FONT_TITLE_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_BODY_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
-const FONT_ITALIC_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
-const FONT_DISPLAY_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
-const FONT_MEDIEVAL_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
+const FONT_TITLE_PATH: String = "res://assets/fonts/Chomsky.otf"
+const FONT_BODY_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
+const FONT_ITALIC_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
+const FONT_DISPLAY_PATH: String = "res://assets/fonts/Chomsky.otf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
+const FONT_MEDIEVAL_PATH: String = "res://assets/fonts/Chomsky.otf"
 const GOTHIC_UI_DIR: String = "res://assets/sprites/ui/gothic/"
 
 # --- Primary Dark-Fantasy Vintage Palette ---
@@ -266,7 +266,7 @@ static func build_theme() -> Theme:
 	var pixel_font: Font = font_body()
 	if pixel_font != null:
 		theme.default_font = pixel_font
-	theme.default_font_size = 16
+	theme.default_font_size = 17
 	theme.set_stylebox("normal", "Button", make_button_style("btn_gk_normal.png"))
 	theme.set_stylebox("hover", "Button", make_button_style("btn_gk_hover.png"))
 	theme.set_stylebox("focus", "Button", make_button_style("btn_gk_hover.png"))
@@ -290,7 +290,7 @@ static func apply_iron_button(btn: Button, primary: bool = false) -> void:
 	var ui_font: Font = font_body()
 	if ui_font != null:
 		btn.add_theme_font_override("font", ui_font)
-	btn.add_theme_font_size_override("font_size", 22)
+	btn.add_theme_font_size_override("font_size", 20)
 	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.06, 0.95))
 	btn.add_theme_constant_override("outline_size", 2)
 
@@ -418,6 +418,8 @@ static func style_checkbox(cb: BaseButton) -> void:
 	cb.add_theme_color_override("font_hover_pressed_color", BRASS_PEAK)
 	cb.add_theme_color_override("font_focus_color", BRASS_PEAK)
 	cb.add_theme_color_override("font_disabled_color", DISABLED_ASH)
+	cb.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.94))
+	cb.add_theme_constant_override("outline_size", 2)
 	cb.add_theme_constant_override("h_separation", 10)
 
 	var focus_box := StyleBoxFlat.new()
@@ -561,24 +563,28 @@ static func apply_title_font(ctrl: Control, size: int = 22, color: Color = IVORY
 	ctrl.add_theme_color_override("font_color", color)
 
 
-static func apply_body_font(ctrl: Control, size: int = 16, color: Color = IVORY) -> void:
+static func apply_body_font(ctrl: Control, size: int = 17, color: Color = IVORY) -> void:
 	if not is_instance_valid(ctrl):
 		return
 	var font: Font = get_body_font()
 	if font != null:
 		ctrl.add_theme_font_override("font", font)
-	ctrl.add_theme_font_size_override("font_size", size)
+	ctrl.add_theme_font_size_override("font_size", maxi(size, 15))
 	ctrl.add_theme_color_override("font_color", color)
+	ctrl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.94))
+	ctrl.add_theme_constant_override("outline_size", 2)
 
 
-static func apply_italic_font(ctrl: Control, size: int = 15, color: Color = PARCHMENT_MUTED) -> void:
+static func apply_italic_font(ctrl: Control, size: int = 16, color: Color = PARCHMENT_MUTED) -> void:
 	if not is_instance_valid(ctrl):
 		return
 	var font: Font = get_italic_font()
 	if font != null:
 		ctrl.add_theme_font_override("font", font)
-	ctrl.add_theme_font_size_override("font_size", size)
+	ctrl.add_theme_font_size_override("font_size", maxi(size, 15))
 	ctrl.add_theme_color_override("font_color", color)
+	ctrl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.94))
+	ctrl.add_theme_constant_override("outline_size", 2)
 
 
 static func apply_medieval_font(ctrl: Control, size: int = 18, color: Color = IVORY) -> void:

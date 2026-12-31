@@ -82,6 +82,7 @@ var is_attacking: bool = false
 var is_dead: bool = false
 var was_on_floor: bool = true
 var is_praying: bool = false
+var cutscene_locked: bool = false
 var invencivel: bool = false
 var moedas: int = 0
 
@@ -107,6 +108,7 @@ var _dash_afterimage_timer: float = 0.0
 var _dash_direction: float = 1.0
 var _facing_direction: float = 1.0
 var _footstep_timer: float = 0.0
+var _parry_grace_timer: float = 0.0
 
 var _base_collision_mask: int = 13
 var _is_dash_phasing: bool = false
@@ -193,6 +195,8 @@ func _physics_process(delta: float) -> void:
 		_dash_cooldown_timer = maxf(0.0, _dash_cooldown_timer - delta)
 	if _attack_buffer_timer > 0.0:
 		_attack_buffer_timer = maxf(0.0, _attack_buffer_timer - delta)
+	if _parry_grace_timer > 0.0:
+		_parry_grace_timer = maxf(0.0, _parry_grace_timer - delta)
 
 	# --- CONTROLE DE FRAMES DE COLISAO EM SEGUNDO PLANO ---
 	if is_attacking and animated_sprite_2d.animation == "Attack":
@@ -207,6 +211,26 @@ func _physics_process(delta: float) -> void:
 			_check_attack_overlapping_bodies()
 	elif collision_ataque:
 		collision_ataque.disabled = true
+
+	if cutscene_locked:
+		_disable_dash_phase()
+		_cancel_sword_light()
+		_attack_buffer_timer = 0.0
+		_jump_buffer_timer = 0.0
+		if is_attacking:
+			_cancel_attack()
+		velocity.x = 0.0
+		if not is_on_floor():
+			velocity += get_gravity() * delta
+			velocity.y = minf(velocity.y, MAX_FALL_SPEED)
+		move_and_slide()
+		if is_instance_valid(animated_sprite_2d):
+			animated_sprite_2d.speed_scale = 1.0
+			animated_sprite_2d.offset.y = 0
+			if is_on_floor():
+				animated_sprite_2d.play("Idle")
+		_emit_hud_if_needed(false)
+		return
 
 	if is_praying:
 		_disable_dash_phase()
@@ -676,6 +700,9 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if cutscene_locked:
+		return
+
 	if event.is_action_pressed("Flashlight") and not event.is_echo():
 		if is_dead or is_praying:
 			return
@@ -702,8 +729,55 @@ func _unhandled_input(event: InputEvent) -> void:
 			_attack_buffer_timer = ATTACK_BUFFER_TIME
 
 
+func set_cutscene_locked(locked: bool) -> void:
+	cutscene_locked = locked
+	if locked:
+		_disable_dash_phase()
+		_cancel_sword_light()
+		_attack_buffer_timer = 0.0
+		_jump_buffer_timer = 0.0
+		if is_attacking:
+			_cancel_attack()
+		velocity.x = 0.0
+
+
+func is_parry_window() -> bool:
+	return (
+		is_attacking
+		and is_instance_valid(animated_sprite_2d)
+		and animated_sprite_2d.animation == "Attack"
+		and animated_sprite_2d.frame >= 2
+		and animated_sprite_2d.frame <= 6
+	)
+
+
+func _trigger_parry(attacker: Node = null) -> void:
+	_parry_grace_timer = 0.24
+	AudioManager.play_sfx("parry_clang", 0.0, 0.03)
+	EffectsManager.hitstop(0.08, 0.06)
+	EffectsManager.shake_camera(0.22, 0.16)
+	EffectsManager.spawn_parry_flash_vfx(global_position + Vector2(_facing_direction * 24.0, -4.0))
+
+	if is_instance_valid(flashlight):
+		var bat_max: float = float(flashlight.get("_battery_max")) if flashlight.get("_battery_max") != null else 100.0
+		var bat_cur: float = float(flashlight.get("battery")) if flashlight.get("battery") != null else bat_max
+		var new_bat: float = minf(bat_max, bat_cur + 25.0)
+		flashlight.set("battery", new_bat)
+		if flashlight.get("_overheated") == true and new_bat >= bat_max * 0.30:
+			flashlight.set("_overheated", false)
+		_emit_hud_if_needed(true)
+
+	if is_instance_valid(attacker):
+		if attacker.is_in_group("boss_souls"):
+			if attacker.has_method("die"):
+				attacker.call("die")
+		elif attacker.has_method("on_parried"):
+			attacker.call("on_parried", global_position)
+
+
 func ataque_player() -> void:
 	is_attacking = true
+	_slash_arc_spawned = false
 	_hit_this_swing.clear()
 	AudioManager.play_sfx("attack", -2.0)
 	animated_sprite_2d.speed_scale = BASE_ATTACK_SPEED_SCALE * GameState.get_attack_speed_scale()
@@ -712,9 +786,14 @@ func ataque_player() -> void:
 	_play_squash_stretch(Vector2(1.14, 0.90), 0.13)
 
 
-func damage(damage_source_position: Vector2 = Vector2.ZERO) -> void:
-	if is_dead or health <= 0 or invencivel or is_praying or _dash_timer > 0.0:
+func damage(damage_source_position: Vector2 = Vector2.ZERO, attacker: Node = null) -> void:
+	if is_dead or health <= 0 or invencivel or is_praying or cutscene_locked or _dash_timer > 0.0 or _parry_grace_timer > 0.0:
 		return
+
+	if is_parry_window() and is_instance_valid(attacker):
+		if attacker.is_in_group("Enemies") or attacker.is_in_group("boss_souls") or attacker.is_in_group("boss"):
+			_trigger_parry(attacker)
+			return
 
 	_cancel_sword_light()
 	invencivel = true
@@ -810,6 +889,8 @@ func respawn_at(new_global_position: Vector2, restore_health: bool = true) -> vo
 	_cancel_sword_light()
 	is_attacking = false
 	is_praying = false
+	cutscene_locked = false
+	_parry_grace_timer = 0.0
 	_hit_this_swing.clear()
 	if is_instance_valid(animated_sprite_2d):
 		animated_sprite_2d.speed_scale = 1.0
@@ -952,6 +1033,10 @@ func _process_attack_hit(body: Node2D) -> void:
 	if _hit_this_swing.has(body_id):
 		return
 	_hit_this_swing[body_id] = true
+
+	if body.is_in_group("boss_souls"):
+		_trigger_parry(body)
+		return
 
 	var armor: Variant = body.get("_light_armor")
 	var shielded: bool = armor != null and armor.has_method("is_intact") and bool(armor.is_intact())

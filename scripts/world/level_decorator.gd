@@ -14,7 +14,8 @@ const TEX_TX_VILLAGE_PATH: String = "res://assets/sprites/environment/TX Village
 const TEX_DUNGEON_CASTLE_PATH: String = "res://assets/sprites/environment/DungeonCastle.png"
 const FOG_SHADER_PATH: String = "res://shaders/fog.gdshader"
 const VIGNETTE_SHADER_PATH: String = "res://shaders/vignette_atmosphere.gdshader"
-const FONT_ONBOARDING_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const TEX_FOREST_MID_PATH: String = "res://assets/backgrounds/BACKGROUND_2.png"
+const FONT_ONBOARDING_PATH: String = "res://assets/fonts/BradleyGratis.ttf"
 const COLOR_ONBOARDING_IVORY := Color(0.91, 0.86, 0.75, 0.92)
 
 # Exact pixel-measured regions in Village Props.png (1024x1024)
@@ -207,6 +208,7 @@ static func decorate_fase_1(level: Node2D) -> void:
 
 	var root := _create_decoration_root(level)
 	var runtime := _attach_runtime(root, level)
+	_mount_fase1_extra_parallax(level)
 
 	var vp_tex: Texture2D = load(TEX_VILLAGE_PROPS_PATH) as Texture2D
 	var dc_tex: Texture2D = load(TEX_DUNGEON_CASTLE_PATH) as Texture2D
@@ -294,20 +296,13 @@ static func decorate_fase_1(level: Node2D) -> void:
 		COLOR_ONBOARDING_IVORY
 	)
 
-	# --- Lore Shrines (2/6) ---
+	# --- Lore Shrine (1/3) ---
 	_add_lore_shrine(
 		root, runtime,
 		Vector2(960, 448),
-		"lore_01_eclipse",
+		"lore_01",
 		"O Eclipse do Véu",
 		"Quando a Lua de Prata se partiu, o Véu desceu sobre a floresta — devorando nomes, formas e memórias sob uma carapaça de sombra."
-	)
-	_add_lore_shrine(
-		root, runtime,
-		Vector2(8470, 192),
-		"lore_02_lantern",
-		"A Forja da Lanterna",
-		"Os últimos artífices destilaram luar líquido em cristal negro. Apenas seu feixe expõe a carne verdadeira oculta atrás do Véu."
 	)
 
 	# --- Volumetric Nocturnal Forest Fog Bands (x = 0..14400) ---
@@ -335,6 +330,65 @@ static func decorate_fase_1(level: Node2D) -> void:
 # ==============================================================================
 # INTERNAL HELPERS & BUILDERS
 # ==============================================================================
+
+static func _mount_fase1_extra_parallax(level: Node2D) -> void:
+	var bg_container: Node = level.get_node_or_null("ParallaxBackground")
+	if not is_instance_valid(bg_container):
+		bg_container = level
+	if bg_container.get_node_or_null("ParallaxForestMidSilhouettes") != null:
+		return
+
+	# Mid-ground deep forest-blue tree silhouettes (in front of approved sky at z_index = -10)
+	var mid_tex: Texture2D = load(TEX_FOREST_MID_PATH) as Texture2D
+	if mid_tex != null:
+		var mid_layer := Parallax2D.new()
+		mid_layer.name = "ParallaxForestMidSilhouettes"
+		mid_layer.z_index = -8
+		mid_layer.scroll_scale = Vector2(0.42, 0.09)
+		mid_layer.repeat_size = Vector2(1344.0, 0.0)
+		mid_layer.repeat_times = 4
+
+		var spr := Sprite2D.new()
+		spr.name = "MidForestSilhouettes"
+		spr.texture = mid_tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.centered = false
+		spr.position = Vector2(-120.0, 170.0)
+		var sx: float = 1344.0 / maxf(1.0, float(mid_tex.get_width()))
+		spr.scale = Vector2(sx, 2.2)
+		spr.modulate = Color(0.22, 0.34, 0.52, 0.44)
+		mid_layer.add_child(spr)
+		bg_container.add_child(mid_layer)
+
+	# Near-foreground drifting forest-blue mist layer (scroll_scale = 0.62)
+	var fog_shader: Shader = load(FOG_SHADER_PATH) as Shader
+	if fog_shader != null:
+		var near_layer := Parallax2D.new()
+		near_layer.name = "ParallaxForestNearMist"
+		near_layer.z_index = -6
+		near_layer.scroll_scale = Vector2(0.62, 0.13)
+		near_layer.repeat_size = Vector2(1344.0, 0.0)
+		near_layer.repeat_times = 4
+		near_layer.autoscroll = Vector2(-12.0, 0.0)
+
+		var mat := ShaderMaterial.new()
+		mat.shader = fog_shader
+		mat.set_shader_parameter("fog_color", Color(0.24, 0.40, 0.62, 0.24))
+		mat.set_shader_parameter("speed", 0.018)
+		mat.set_shader_parameter("scale", 2.6)
+		mat.set_shader_parameter("density", 1.0)
+		mat.set_shader_parameter("softness", 0.52)
+
+		var mist_rect := ColorRect.new()
+		mist_rect.name = "DriftingMistRect"
+		mist_rect.position = Vector2(-120.0, 260.0)
+		mist_rect.size = Vector2(1344.0, 320.0)
+		mist_rect.color = Color.WHITE
+		mist_rect.material = mat
+		mist_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		near_layer.add_child(mist_rect)
+		bg_container.add_child(near_layer)
+
 
 static func _get_autoload(context_node: Node, autoload_name: String) -> Node:
 	if not is_instance_valid(context_node):
