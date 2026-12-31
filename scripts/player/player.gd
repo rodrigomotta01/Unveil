@@ -90,6 +90,8 @@ var _sword_light_state: SwordLightState = SwordLightState.NONE
 var _sword_light_hold_elapsed: float = 0.0
 var _sword_light_release_queued: bool = false
 var _sword_light_from_mouse: bool = false
+var _sword_light_buffer_timer: float = 0.0
+var _sword_light_buffer_mouse: bool = false
 
 var _sprite_base_scale: Vector2 = Vector2(1.75, 1.75)
 var _shadow_base_scale: Vector2 = Vector2(0.06, 0.066)
@@ -283,6 +285,15 @@ func _physics_process(delta: float) -> void:
 		_handle_platform_collisions()
 		_emit_hud_if_needed(false)
 		return
+
+	if _sword_light_buffer_timer > 0.0:
+		_sword_light_buffer_timer = maxf(0.0, _sword_light_buffer_timer - delta)
+		if _sword_light_state == SwordLightState.NONE and on_floor_now and not is_attacking and _knockback_timer <= 0.0 and is_instance_valid(flashlight):
+			_sword_light_buffer_timer = 0.0
+			if flashlight.overheated:
+				AudioManager.play_sfx("overheat", -7.0, 0.06)
+			else:
+				_start_sword_light_draw(_sword_light_buffer_mouse)
 
 	# --- GRAVIDADE COM APEX HANG-TIME E QUEDA AGIL ---
 	var in_apex: bool = not on_floor_now and absf(velocity.y) < APEX_VELOCITY_THRESHOLD
@@ -508,7 +519,7 @@ func _start_sword_light_draw(from_mouse: bool = false) -> void:
 
 	animated_sprite_2d.flip_h = (_facing_direction < 0.0)
 	area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
-	animated_sprite_2d.speed_scale = 1.0
+	animated_sprite_2d.speed_scale = 1.25
 	animated_sprite_2d.offset.y = 0
 	animated_sprite_2d.play("SwordLightDraw")
 
@@ -518,7 +529,7 @@ func _start_sword_light_draw(from_mouse: bool = false) -> void:
 		if flashlight.has_method("set_fixed_direction"):
 			flashlight.set_fixed_direction(Vector2(_facing_direction, 0.0))
 
-	AudioManager.play_sfx("flashlight_toggle", -4.0)
+	AudioManager.play_sfx("sword_unsheathe", -4.0)
 
 
 func _start_sword_light_sheathe() -> void:
@@ -708,10 +719,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if _sword_light_state == SwordLightState.NONE:
 			if is_on_floor() and not is_attacking and _dash_timer <= 0.0 and _knockback_timer <= 0.0 and is_instance_valid(flashlight):
+				_sword_light_buffer_timer = 0.0
 				if flashlight.overheated:
 					AudioManager.play_sfx("overheat", -7.0, 0.06)
 					return
 				_start_sword_light_draw(event is InputEventMouseButton)
+			else:
+				_sword_light_buffer_timer = 0.18
+				_sword_light_buffer_mouse = (event is InputEventMouseButton)
 		elif _sword_light_state == SwordLightState.HOLD or _sword_light_state == SwordLightState.DRAW:
 			_start_sword_light_sheathe()
 		return
