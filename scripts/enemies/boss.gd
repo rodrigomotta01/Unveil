@@ -286,7 +286,6 @@ func _on_boss_armor_broken() -> void:
 	if is_dead:
 		return
 	EffectsManager.spawn_burst_particles(global_position, Color(1.0, 0.86, 0.34, 1.0), 26, 210.0, 140.0, 4.0)
-	EffectsManager.spawn_floating_text(global_position + Vector2(0, -64), "ATORDOADO! 1.5x DANO", Color(1.0, 0.88, 0.36), 1.15)
 	var duration: float = _light_armor.break_stagger_duration if is_instance_valid(_light_armor) else stagger_duration
 	_enter_state(State.STAGGER, duration)
 
@@ -432,7 +431,7 @@ func _enter_state(new_state: State, duration: float = 0.0) -> void:
 			_channel_disruption = 0.0
 			_channel_sfx_timer = 0.0
 			AudioManager.play_sfx("boss_summon", -2.0)
-			EffectsManager.spawn_floating_text(global_position + Vector2(0, -64), "RECARREGANDO VÉU!", Color(0.48, 0.92, 1.0), 1.05)
+			EffectsManager.spawn_shield_break_vfx(global_position + Vector2(0, -24), false)
 			_play_anim("Skill1", 0.92)
 		State.PHASE_TRANSITION:
 			is_casting = true
@@ -626,16 +625,7 @@ func _finish_recharge_channel() -> void:
 	if is_instance_valid(_light_armor):
 		_light_armor.recharge_armor(recharge_fraction)
 
-	if _channel_disruption >= 0.40:
-		EffectsManager.spawn_floating_text(
-			global_position + Vector2(0, -64),
-			"RECARGA ENFRAQUECIDA (%d%%)!" % int(round(recharge_fraction * 100.0)),
-			Color(0.60, 0.96, 1.0),
-			1.0
-		)
-	else:
-		EffectsManager.spawn_floating_text(global_position + Vector2(0, -64), "VÉU RESTAURADO!", Color(0.52, 0.90, 1.0), 1.05)
-
+	EffectsManager.spawn_shield_break_vfx(global_position + Vector2(0, -24), false)
 	EffectsManager.spawn_burst_particles(global_position, Color(0.50, 0.92, 1.0, 0.95), 20, 170.0, 110.0, 3.6)
 	var cd_mult: float = PHASE_2_COOLDOWN_MULT if phase >= 2 else 1.0
 	_enter_state(State.RECOVER, 0.45 * cd_mult)
@@ -867,7 +857,7 @@ func damage(amount: int = 1, damage_source_position: Vector2 = Vector2.ZERO) -> 
 	# Disrupt recharge channel when damaged during Skill1
 	if state == State.RECHARGE_CHANNEL:
 		_channel_disruption = minf(0.80, _channel_disruption + 0.35)
-		EffectsManager.spawn_floating_text(global_position + Vector2(0, -80), "INTERROMPIDO!", Color(1.0, 0.76, 0.32), 0.95)
+		EffectsManager.spawn_shield_break_vfx(global_position + Vector2(0, -24), false)
 
 	if current_health <= 0:
 		die()

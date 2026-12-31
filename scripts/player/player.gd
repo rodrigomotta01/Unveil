@@ -36,6 +36,12 @@ const DASH_SPEED: float = 720.0
 const DASH_DURATION: float = 0.14
 const DASH_COOLDOWN: float = 0.65
 const DASH_AFTERIMAGE_INTERVAL: float = 0.032
+const ENEMY_COLLISION_MASK: int = 24 # Layer 4 (8: Skeleton/Bat) + Layer 5 (16: Boss/BossSoul)
+
+# --- COMBATE ---
+const ATTACK_BUFFER_TIME: float = 0.14
+const BASE_ATTACK_SPEED_SCALE: float = 1.35
+const ATTACK_DASH_CANCEL_FRAME: int = 7
 
 # --- KNOCKBACK ---
 const KNOCKBACK_H: float = 300.0
@@ -78,6 +84,7 @@ var _prev_velocity_y: float = 0.0
 var _knockback_timer: float = 0.0
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
+var _attack_buffer_timer: float = 0.0
 var _dash_timer: float = 0.0
 var _dash_cooldown_timer: float = 0.0
 var _dash_afterimage_timer: float = 0.0
@@ -85,9 +92,12 @@ var _dash_direction: float = 1.0
 var _facing_direction: float = 1.0
 var _footstep_timer: float = 0.0
 
+var _base_collision_mask: int = 13
+var _is_dash_phasing: bool = false
+var _dash_ignored_bodies: Array[PhysicsBody2D] = []
+
 var _damage_seq: int = 0
 var _hit_this_swing: Dictionary = {}
-var _shown_shield_hint: bool = false
 
 # Cache para throttle do HUD sem gerar spam de sinal
 var _last_hud_health: int = -1
@@ -98,6 +108,7 @@ var _last_hud_overheated: bool = false
 
 
 func _ready() -> void:
+	_base_collision_mask = collision_mask
 	if is_instance_valid(animated_sprite_2d):
 		_sprite_base_scale = animated_sprite_2d.scale
 
@@ -149,6 +160,7 @@ func _on_upgrades_changed() -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_dead:
+		_disable_dash_phase()
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_emit_hud_if_needed(false)
@@ -156,21 +168,23 @@ func _physics_process(delta: float) -> void:
 
 	if _dash_cooldown_timer > 0.0:
 		_dash_cooldown_timer = maxf(0.0, _dash_cooldown_timer - delta)
+	if _attack_buffer_timer > 0.0:
+		_attack_buffer_timer = maxf(0.0, _attack_buffer_timer - delta)
 
 	# --- CONTROLE DE FRAMES DE COLISAO EM SEGUNDO PLANO ---
 	if is_attacking and animated_sprite_2d.animation == "Attack":
-		collision_ataque.disabled = not (animated_sprite_2d.frame in [5, 6, 7])
+		var attack_active: bool = animated_sprite_2d.frame in [5, 6, 7]
+		collision_ataque.disabled = not attack_active
+		if attack_active:
+			_check_attack_overlapping_bodies()
 	elif collision_ataque:
 		collision_ataque.disabled = true
 
 	if is_praying:
+		_disable_dash_phase()
+		_attack_buffer_timer = 0.0
 		if is_attacking:
-			is_attacking = false
-			_hit_this_swing.clear()
-		if is_instance_valid(animated_sprite_2d) and animated_sprite_2d.speed_scale != 1.0:
-			animated_sprite_2d.speed_scale = 1.0
-		if is_instance_valid(collision_ataque):
-			collision_ataque.disabled = true
+			_cancel_attack()
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_emit_hud_if_needed(false)
@@ -207,6 +221,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 		_prev_velocity_y = 0.0
 		move_and_slide()
+		if _dash_timer <= 0.0:
+			_disable_dash_phase()
 		_update_animations()
 		_handle_platform_collisions()
 		_emit_hud_if_needed(false)
@@ -228,6 +244,11 @@ func _physics_process(delta: float) -> void:
 		_knockback_timer = maxf(0.0, _knockback_timer - delta)
 		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_FRICTION * delta)
 	else:
+		# Consumo de Attack Buffer (permite encadear golpes suavemente ao pousar ou terminar o golpe)
+		if _attack_buffer_timer > 0.0 and not is_attacking:
+			_attack_buffer_timer = 0.0
+			ataque_player()
+
 		# Pulo com Coyote Time + Jump Buffering + Drop de plataforma one-way
 		if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
 			_jump_buffer_timer = 0.0
@@ -262,8 +283,9 @@ func _physics_process(delta: float) -> void:
 		else:
 			_footstep_timer = minf(_footstep_timer, 0.07)
 
-		# Ativacao de Dash (Shift)
-		if Input.is_action_just_pressed("Dash") and _dash_cooldown_timer <= 0.0:
+		# Ativacao de Dash (Shift) — suporta dash-cancel suave nos frames de recuperacao do ataque
+		var can_dash_cancel: bool = not is_attacking or animated_sprite_2d.frame >= ATTACK_DASH_CANCEL_FRAME
+		if Input.is_action_just_pressed("Dash") and _dash_cooldown_timer <= 0.0 and can_dash_cancel:
 			_start_dash(direction)
 
 	_prev_velocity_y = velocity.y
@@ -312,6 +334,9 @@ func _spawn_foot_dust(count: int, speed: float, size: float) -> void:
 
 
 func _start_dash(input_direction: float) -> void:
+	if is_attacking:
+		_cancel_attack()
+
 	_dash_direction = signf(input_direction) if input_direction != 0.0 else _facing_direction
 	_facing_direction = _dash_direction
 	animated_sprite_2d.flip_h = _facing_direction < 0.0
@@ -320,6 +345,7 @@ func _start_dash(input_direction: float) -> void:
 	_dash_timer = DASH_DURATION
 	_dash_cooldown_timer = dash_cooldown
 	_dash_afterimage_timer = DASH_AFTERIMAGE_INTERVAL
+	_enable_dash_phase()
 	velocity = Vector2(_dash_direction * DASH_SPEED, 0.0)
 	AudioManager.play_sfx("dash", -2.0)
 	_play_squash_stretch(Vector2(1.26, 0.78), 0.16)
@@ -333,6 +359,45 @@ func _start_dash(input_direction: float) -> void:
 		2.6
 	)
 	_emit_hud_if_needed(true)
+
+
+func _enable_dash_phase() -> void:
+	_is_dash_phasing = true
+	collision_mask = _base_collision_mask & ~ENEMY_COLLISION_MASK
+	var tree := get_tree()
+	if tree == null:
+		return
+	for group_name: String in ["Enemies", "boss_souls"]:
+		for node in tree.get_nodes_in_group(group_name):
+			if node is PhysicsBody2D and is_instance_valid(node):
+				var body := node as PhysicsBody2D
+				if not _dash_ignored_bodies.has(body):
+					add_collision_exception_with(body)
+					_dash_ignored_bodies.append(body)
+
+
+func _disable_dash_phase() -> void:
+	if not _is_dash_phasing and _dash_ignored_bodies.is_empty():
+		return
+	_is_dash_phasing = false
+	collision_mask = _base_collision_mask
+	for body in _dash_ignored_bodies:
+		if is_instance_valid(body):
+			remove_collision_exception_with(body)
+	_dash_ignored_bodies.clear()
+
+
+func _cancel_attack() -> void:
+	is_attacking = false
+	_hit_this_swing.clear()
+	if is_instance_valid(animated_sprite_2d) and animated_sprite_2d.speed_scale != 1.0:
+		animated_sprite_2d.speed_scale = 1.0
+	if is_instance_valid(collision_ataque):
+		collision_ataque.disabled = true
+
+
+func _is_lantern_active() -> bool:
+	return is_instance_valid(flashlight) and bool(flashlight.get("is_on"))
 
 
 func _spawn_dash_afterimage() -> void:
@@ -349,6 +414,7 @@ func _spawn_dash_afterimage() -> void:
 		return
 	var ghost := Sprite2D.new()
 	ghost.texture = tex
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ghost.flip_h = animated_sprite_2d.flip_h
 	ghost.global_position = animated_sprite_2d.global_position
 	ghost.scale = animated_sprite_2d.global_scale
@@ -362,7 +428,7 @@ func _spawn_dash_afterimage() -> void:
 
 
 func _update_animations() -> void:
-	if is_attacking:
+	if is_attacking or is_dead or is_praying:
 		return
 	if animated_sprite_2d.speed_scale != 1.0:
 		animated_sprite_2d.speed_scale = 1.0
@@ -374,7 +440,22 @@ func _update_animations() -> void:
 	else:
 		was_on_floor = true
 		var direction := Input.get_axis("Left", "Right")
-		if direction != 0.0 and absf(velocity.x) > 15.0:
+		var lantern_pose: bool = (
+			_dash_timer <= 0.0
+			and _is_lantern_active()
+			and absf(velocity.x) <= 60.0
+			and animated_sprite_2d.sprite_frames != null
+			and animated_sprite_2d.sprite_frames.has_animation("Lantern")
+		)
+		if lantern_pose:
+			var aim_dx: float = get_global_mouse_position().x - global_position.x
+			if absf(aim_dx) > 4.0:
+				_facing_direction = 1.0 if aim_dx > 0.0 else -1.0
+			animated_sprite_2d.flip_h = _facing_direction < 0.0
+			area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
+			animated_sprite_2d.play("Lantern")
+			animated_sprite_2d.offset.y = 0
+		elif direction != 0.0 and absf(velocity.x) > 15.0:
 			animated_sprite_2d.play("Running")
 			animated_sprite_2d.offset.y = 2
 		else:
@@ -421,15 +502,19 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("Attack") and not is_attacking and not is_dead and not is_praying:
-		ataque_player()
+	if event.is_action_pressed("Attack") and not is_dead and not is_praying:
+		if not is_attacking and _dash_timer <= 0.0 and _knockback_timer <= 0.0:
+			_attack_buffer_timer = 0.0
+			ataque_player()
+		else:
+			_attack_buffer_timer = ATTACK_BUFFER_TIME
 
 
 func ataque_player() -> void:
 	is_attacking = true
 	_hit_this_swing.clear()
 	AudioManager.play_sfx("attack", -2.0)
-	animated_sprite_2d.speed_scale = GameState.get_attack_speed_scale()
+	animated_sprite_2d.speed_scale = BASE_ATTACK_SPEED_SCALE * GameState.get_attack_speed_scale()
 	animated_sprite_2d.play("Attack")
 	animated_sprite_2d.offset.y = 0
 	_play_squash_stretch(Vector2(1.14, 0.90), 0.13)
@@ -490,7 +575,9 @@ func damage(damage_source_position: Vector2 = Vector2.ZERO) -> void:
 
 	if health <= 0 and not is_dead:
 		is_dead = true
-		animated_sprite_2d.speed_scale = 1.0
+		_attack_buffer_timer = 0.0
+		_disable_dash_phase()
+		_cancel_attack()
 		collision_ataque.set_deferred("disabled", true)
 		emit_signal("died")
 
@@ -525,6 +612,8 @@ func respawn_at(new_global_position: Vector2, restore_health: bool = true) -> vo
 	_dash_afterimage_timer = 0.0
 	_coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
+	_attack_buffer_timer = 0.0
+	_disable_dash_phase()
 	is_attacking = false
 	is_praying = false
 	_hit_this_swing.clear()
@@ -624,9 +713,24 @@ func _on_animated_sprite_2d_animation_finished() -> void:
 		animated_sprite_2d.speed_scale = 1.0
 		collision_ataque.disabled = true
 		_hit_this_swing.clear()
+		if _attack_buffer_timer > 0.0 and not is_dead and not is_praying and _dash_timer <= 0.0 and _knockback_timer <= 0.0:
+			_attack_buffer_timer = 0.0
+			ataque_player()
+
+
+func _check_attack_overlapping_bodies() -> void:
+	if not is_instance_valid(area_ataque):
+		return
+	for body in area_ataque.get_overlapping_bodies():
+		if body is Node2D:
+			_process_attack_hit(body as Node2D)
 
 
 func _on_area_ataque_body_entered(body: Node2D) -> void:
+	_process_attack_hit(body)
+
+
+func _process_attack_hit(body: Node2D) -> void:
 	if body == self or not body.has_method("damage"):
 		return
 	if body.get("is_dead") == true:
@@ -646,9 +750,7 @@ func _on_area_ataque_body_entered(body: Node2D) -> void:
 		body.damage(0, global_position)
 		AudioManager.play_sfx("shield_ricochet", -1.5, 0.08)
 		EffectsManager.shake(0.16, 0.12)
-		var hint_text: String = "USE A LUZ!" if not _shown_shield_hint else "ESCUDO!"
-		_shown_shield_hint = true
-		EffectsManager.spawn_floating_text(hit_pos + Vector2(0, -28), hint_text, Color(0.6, 0.92, 1.0), 0.95)
+		EffectsManager.spawn_shield_break_vfx(hit_pos + Vector2(0, -14), false)
 		var recoil_dir: float = signf(global_position.x - body.global_position.x)
 		if recoil_dir == 0.0:
 			recoil_dir = -_facing_direction
@@ -660,6 +762,6 @@ func _on_area_ataque_body_entered(body: Node2D) -> void:
 		var target_staggered: bool = body.has_method("is_staggered") and bool(body.call("is_staggered"))
 		body.damage(dmg, global_position)
 		AudioManager.play_sfx("hit", 1.0 if target_staggered else 0.0, 0.06)
-		EffectsManager.hitstop(0.05 if target_staggered else 0.045, 0.08)
+		EffectsManager.hitstop(0.045, 0.08)
 		EffectsManager.shake(0.28 if target_staggered else 0.22, 0.16 if target_staggered else 0.14)
 		EffectsManager.spawn_burst_particles(hit_pos, Color(1.0, 0.85, 0.5), 10, 155.0)

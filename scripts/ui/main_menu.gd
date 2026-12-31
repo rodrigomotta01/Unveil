@@ -40,11 +40,10 @@ extends Control
 @onready var close_controls_button: Button = $ControlsOverlay/MarginContainer/VBoxContainer/CloseControlsButton
 
 const STAR_COUNT: int = 38
-const MIST_COUNT: int = 18
+const MIST_COUNT: int = 7
 
 var _title_logo: TextureRect = null
 var _version_label: Label = null
-var _footer_label: Label = null
 var _options_button: Button = null
 var _options_panel: PanelContainer = null
 var _close_options_button: Button = null
@@ -167,27 +166,6 @@ func _restructure_layout() -> void:
 	acc_divider.visible = false
 	_build_options_overlay()
 	_decorate_controls_overlay()
-	_build_footer_label()
-
-
-func _build_footer_label() -> void:
-	_footer_label = Label.new()
-	_footer_label.name = "FooterLabel"
-	_footer_label.text = "Unveil — Edição do Véu"
-	_footer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_footer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_footer_label.anchor_left = 1.0
-	_footer_label.anchor_top = 1.0
-	_footer_label.anchor_right = 1.0
-	_footer_label.anchor_bottom = 1.0
-	_footer_label.offset_left = -280.0
-	_footer_label.offset_top = -32.0
-	_footer_label.offset_right = -18.0
-	_footer_label.offset_bottom = -10.0
-	UnveilTheme.apply_body_font(_footer_label, 12, Color(0.84, 0.80, 0.72, 0.78))
-	UnveilTheme.apply_text_shadow(_footer_label, 0.90, 1)
-	add_child(_footer_label)
-	move_child(_footer_label, controls_dim.get_index())
 
 
 func _build_options_overlay() -> void:
@@ -349,19 +327,13 @@ func _populate_save_summary() -> void:
 	if not has_save:
 		return
 
-	var level_name: String = String(summary.get("level_name", "Fase I — Floresta do Véu"))
-	var coins_val: int = int(summary.get("coins", 0))
-	var upgrades_val: int = int(summary.get("upgrades_total", 0))
-	var frag_word: String = "Fragmento" if coins_val == 1 else "Fragmentos"
-	var upg_word: String = "Consagração" if upgrades_val == 1 else "Consagrações"
-
-	save_summary_label.text = "%s  ·  %d %s  ·  %d %s" % [
-		level_name,
-		coins_val,
-		frag_word,
-		upgrades_val,
-		upg_word,
-	]
+	var path: String = GameState.current_level_path
+	if path.contains("Fase3") or path.contains("fase_3"):
+		save_summary_label.text = "Fase III"
+	elif path.contains("Fase2") or path.contains("fase_2"):
+		save_summary_label.text = "Fase II"
+	else:
+		save_summary_label.text = "Fase I"
 
 
 func _sync_settings_ui() -> void:
@@ -455,7 +427,7 @@ func _animate_entry() -> void:
 	UnveilTheme.animate_panel_in(main_panel, 0.42)
 
 
-# --- TWINKLING PIXEL STARS & DRIFTING MOON-MIST ---
+# --- TWINKLING PIXEL STARS & PIXEL-ART SKY CLOUD WISPS ---
 
 func _init_atmosphere() -> void:
 	_stars.clear()
@@ -467,7 +439,7 @@ func _init_atmosphere() -> void:
 		var col: Color = Color("#e8f0ff") if rng.randf() < 0.72 else Color("#f2d27a")
 		_stars.append({
 			"x": rng.randf(),
-			"y": rng.randf_range(0.03, 0.44),
+			"y": rng.randf_range(0.03, 0.42),
 			"speed": rng.randf_range(1.1, 3.2),
 			"phase": rng.randf_range(0.0, TAU),
 			"size": 2.0 if rng.randf() < 0.7 else 3.0,
@@ -475,15 +447,14 @@ func _init_atmosphere() -> void:
 			"color": col,
 		})
 
-	for _j: int in range(MIST_COUNT):
+	for j: int in range(MIST_COUNT):
 		_mists.append({
-			"x": rng.randf(),
-			"y": rng.randf_range(0.54, 0.86),
-			"vx": rng.randf_range(0.006, 0.018),
-			"w": rng.randf_range(80.0, 210.0),
-			"h": rng.randf_range(10.0, 24.0),
-			"phase": rng.randf_range(0.0, TAU),
-			"alpha": rng.randf_range(0.04, 0.11),
+			"x": fmod(float(j) / float(MIST_COUNT) + rng.randf_range(0.0, 0.12), 1.0),
+			"y": rng.randf_range(0.08, 0.30),
+			"vx": rng.randf_range(0.0028, 0.0072),
+			"cells": rng.randi_range(14, 26),
+			"variant": j % 3,
+			"alpha": rng.randf_range(0.22, 0.38),
 		})
 
 
@@ -496,24 +467,57 @@ func _on_draw_atmosphere() -> void:
 
 	# Subtle twinkling pixel stars in the night sky
 	for star: Dictionary in _stars:
-		var sx: float = floor(float(star["x"]) * view_size.x)
-		var sy: float = floor(float(star["y"]) * view_size.y)
+		var sx: float = floor(float(star["x"]) * view_size.x / 4.0) * 4.0
+		var sy: float = floor(float(star["y"]) * view_size.y / 4.0) * 4.0
 		var twinkle: float = 0.35 + 0.65 * (0.5 + 0.5 * sin(_anim_time * float(star["speed"]) + float(star["phase"])))
 		var col: Color = star["color"] as Color
 		col.a = float(star["alpha"]) * twinkle * dim_factor
 		var sz: float = float(star["size"])
 		lunar_dust.draw_rect(Rect2(sx, sy, sz, sz), col)
 
-	# Soft drifting moon-mist bands across the graveyard meadow
-	for mist: Dictionary in _mists:
-		var mx: float = float(mist["x"]) * view_size.x
-		var my: float = float(mist["y"]) * view_size.y + sin(_anim_time * 0.45 + float(mist["phase"])) * 4.0
-		var mw: float = float(mist["w"])
-		var mh: float = float(mist["h"])
-		var ma: float = float(mist["alpha"]) * dim_factor
-		var mcol := Color(0.72, 0.82, 0.96, ma)
-		lunar_dust.draw_rect(Rect2(mx - mw * 0.5, my, mw, mh), mcol)
-		lunar_dust.draw_rect(Rect2(mx - mw * 0.35, my - mh * 0.35, mw * 0.70, mh * 0.65), Color(mcol.r, mcol.g, mcol.b, ma * 0.55))
+	# Crisp 4px-grid-snapped pixel-art stepped cloud wisps drifting gently in upper sky
+	const PX: float = 4.0
+	var base_indigo := Color("#1B2644")
+	var rim_moonlit := Color("#344A73")
+
+	for cloud: Dictionary in _mists:
+		var cx: float = floor((float(cloud["x"]) * view_size.x) / PX) * PX
+		var cy: float = floor((float(cloud["y"]) * view_size.y) / PX) * PX
+		var cells: int = int(cloud["cells"])
+		var variant: int = int(cloud["variant"])
+		var alpha: float = float(cloud["alpha"]) * dim_factor
+
+		var body_col := Color(base_indigo.r, base_indigo.g, base_indigo.b, alpha)
+		var hi_col := Color(rim_moonlit.r, rim_moonlit.g, rim_moonlit.b, alpha * 0.85)
+		var wisp_col := Color(rim_moonlit.r, rim_moonlit.g, rim_moonlit.b, alpha * 0.55)
+
+		var half_w: float = floor(float(cells) * 0.5) * PX
+		var left_x: float = cx - half_w
+
+		# Row 0 (top stepped crest, moonlit pale highlight)
+		var top_off: int = 4 if variant == 0 else (5 if variant == 1 else 3)
+		var top_len: int = maxi(4, cells - top_off * 2 - 2)
+		lunar_dust.draw_rect(Rect2(left_x + float(top_off) * PX, cy, float(top_len) * PX, PX), hi_col)
+
+		# Row 1 (upper shoulder, moonlit edge + indigo interior)
+		var r1_off: int = 2
+		var r1_len: int = maxi(6, cells - 4)
+		lunar_dust.draw_rect(Rect2(left_x + float(r1_off) * PX, cy + PX, float(r1_len) * PX, PX), body_col)
+		lunar_dust.draw_rect(Rect2(left_x + float(r1_off) * PX, cy + PX, float(maxi(2, r1_len - 4)) * PX, PX), hi_col)
+
+		# Row 2 (widest main cloud body)
+		lunar_dust.draw_rect(Rect2(left_x, cy + PX * 2.0, float(cells) * PX, PX), body_col)
+
+		# Row 3 (tapered flat underside)
+		var r3_off: int = 1 if variant != 2 else 3
+		var r3_len: int = maxi(6, cells - r3_off - 2)
+		lunar_dust.draw_rect(Rect2(left_x + float(r3_off) * PX, cy + PX * 3.0, float(r3_len) * PX, PX), body_col)
+
+		# Detached trailing pixel wisp on 4px grid
+		var tail_x: float = left_x + float(cells + 2) * PX
+		lunar_dust.draw_rect(Rect2(tail_x, cy + PX * 2.0, PX * 2.0, PX), wisp_col)
+		if variant == 1:
+			lunar_dust.draw_rect(Rect2(left_x - PX * 3.0, cy + PX * 2.0, PX * 2.0, PX), wisp_col)
 
 
 # --- BUTTON & OVERLAY HANDLERS ---

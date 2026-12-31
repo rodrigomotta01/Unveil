@@ -424,7 +424,7 @@ func _break_armor() -> void:
 	EffectsManager.hitstop(0.055, 0.08)
 	EffectsManager.shake(0.32, 0.22)
 	EffectsManager.flash_screen(Color(0.55, 0.9, 1.0, 0.18), 0.16)
-	EffectsManager.spawn_floating_text(world_pos + Vector2(0, -36), "VÉU QUEBRADO!", Color(0.55, 0.95, 1.0), 1.05)
+	EffectsManager.spawn_shield_break_vfx(world_pos + Vector2(0, -18), true)
 	_spawn_shatter_burst()
 
 	if is_instance_valid(shield_broken_effect) and shield_broken_effect.sprite_frames and shield_broken_effect.sprite_frames.has_animation("default"):

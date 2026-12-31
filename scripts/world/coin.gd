@@ -26,9 +26,15 @@ func _ready() -> void:
 
 	_bob_phase = randf() * TAU
 	if is_instance_valid(animated_sprite_2d):
+		animated_sprite_2d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_base_sprite_y = animated_sprite_2d.position.y
 		if not animated_sprite_2d.frame_changed.is_connected(_on_frame_changed):
 			animated_sprite_2d.frame_changed.connect(_on_frame_changed)
+	var coin_light := get_node_or_null("PointLight2D") as PointLight2D
+	if not is_instance_valid(coin_light) and is_instance_valid(animated_sprite_2d):
+		coin_light = animated_sprite_2d.get_node_or_null("PointLight2D") as PointLight2D
+	if is_instance_valid(coin_light):
+		coin_light.color = Color("#DCEAF8")
 
 
 func _build_coin_id() -> String:
@@ -80,7 +86,7 @@ func _on_body_entered(body: Node2D) -> void:
 		AudioManager.play_sfx("coin", -2.0, 0.14)
 		EffectsManager.spawn_burst_particles(
 			global_position,
-			Color(0.65, 0.92, 1.0),
+			Color("#DCEAF8"),
 			10,
 			120.0,
 			110.0,
@@ -89,7 +95,7 @@ func _on_body_entered(body: Node2D) -> void:
 		EffectsManager.spawn_floating_text(
 			global_position + Vector2(0.0, -18.0),
 			"+1",
-			Color(0.65, 0.92, 1.0),
+			Color("#DCEAF8"),
 			0.9
 		)
 
@@ -107,7 +113,7 @@ func _on_frame_changed() -> void:
 	if not is_instance_valid(animated_sprite_2d):
 		return
 	if animated_sprite_2d.frame >= 5 and animated_sprite_2d.frame <= 8:
-		animated_sprite_2d.modulate = Color(2.2, 2.2, 2.5, 1.0)
+		animated_sprite_2d.modulate = Color(1.45, 1.52, 1.62, 1.0)
 	else:
 		animated_sprite_2d.modulate = Color.WHITE
 

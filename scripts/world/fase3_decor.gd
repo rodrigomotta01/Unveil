@@ -64,6 +64,18 @@ class SanctuaryAtmosphereRuntime extends Node:
 		_sync_accessibility()
 		call_deferred("_snap_grounded_deferred")
 
+	func _snap_to_floor(space_state: PhysicsDirectSpaceState2D, world_pos: Vector2) -> Variant:
+		var origin: Vector2 = world_pos + Vector2(0.0, -48.0)
+		var target: Vector2 = world_pos + Vector2(0.0, 180.0)
+		var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		var hit: Dictionary = space_state.intersect_ray(query)
+		if hit.is_empty():
+			return null
+		var hit_pos: Vector2 = hit["position"] as Vector2
+		return Vector2(world_pos.x, hit_pos.y)
+
 	func _snap_grounded_deferred() -> void:
 		if _snapped:
 			return
@@ -86,18 +98,13 @@ class SanctuaryAtmosphereRuntime extends Node:
 			if not is_instance_valid(node):
 				continue
 			var y_offset: float = float(entry.get("y_offset", 0.0))
-			var search_up: float = float(entry.get("search_up", 48.0))
-			var search_down: float = float(entry.get("search_down", 120.0))
-
-			var origin := Vector2(node.global_position.x, node.global_position.y - search_up)
-			var target := Vector2(node.global_position.x, node.global_position.y + search_down)
-			var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
-			query.collide_with_areas = false
-			query.collide_with_bodies = true
-			var hit: Dictionary = space_state.intersect_ray(query)
-			if not hit.is_empty():
-				var hit_pos: Vector2 = hit["position"] as Vector2
-				node.global_position.y = hit_pos.y + y_offset
+			var free_if_ungrounded: bool = bool(entry.get("free_if_ungrounded", true))
+			var snapped: Variant = _snap_to_floor(space_state, node.global_position)
+			if snapped is Vector2:
+				var snapped_pos: Vector2 = snapped as Vector2
+				node.global_position.y = snapped_pos.y + y_offset
+			elif free_if_ungrounded:
+				node.queue_free()
 
 	func _process(delta: float) -> void:
 		_time += delta
@@ -196,15 +203,15 @@ static func decorate(level: Node2D) -> void:
 	if dc_tex != null:
 		# Act 2 — Nave do Santuário (2 spaced columns framing the elevated gallery)
 		for px: float in [1360.0, 1824.0]:
-			_add_continuous_column(root, dc_tex, DC_SLENDER_PILLAR, px, 512.0, 64.0, 1.85, pillar_tint)
+			_add_continuous_column(root, runtime, dc_tex, DC_SLENDER_PILLAR, px, 512.0, 64.0, 1.85, pillar_tint)
 
 		# Act 2 — Capela Pré-Boss (2 columns framing the chapel)
 		for cx: float in [1956.0, 2248.0]:
-			_add_continuous_column(root, dc_tex, DC_THICK_COLUMN, cx, 512.0, 64.0, 1.95, Color(0.68, 0.56, 0.64, 0.84))
+			_add_continuous_column(root, runtime, dc_tex, DC_THICK_COLUMN, cx, 512.0, 64.0, 1.95, Color(0.68, 0.56, 0.64, 0.84))
 
 		# Act 3 — Catedral do Guardião (2 outer columns only, keeping center open for Boss + Blood Moon)
 		for ax: float in [2496.0, 3712.0]:
-			_add_continuous_column(root, dc_tex, DC_THICK_COLUMN, ax, 480.0, 64.0, 2.1, Color(0.56, 0.42, 0.52, 0.72))
+			_add_continuous_column(root, runtime, dc_tex, DC_THICK_COLUMN, ax, 480.0, 64.0, 2.1, Color(0.56, 0.42, 0.52, 0.72))
 
 		# ======================================================================
 		# 2. KEY MONUMENTAL LANDMARKS (HIGH NEGATIVE SPACE, ZERO CLUTTER)
@@ -261,7 +268,7 @@ static func decorate(level: Node2D) -> void:
 		)
 
 	# ==========================================================================
-	# 3. SPACED ANIMATED BRAZIERS (CRIMSON + GOLD CHAPEL)
+	# 3. SPACED ANIMATED BRAZIERS (CRIMSON + GOLD CHAPEL) + MOONLIGHT SHAFTS
 	# ==========================================================================
 	var crimson_braziers: Array[Dictionary] = [
 		# Act 1 — Ponte dos Peregrinos (2 braziers)
@@ -308,6 +315,15 @@ static func decorate(level: Node2D) -> void:
 			3.2,
 			float(j) * 2.13
 		)
+
+	var sanctuary_moonbeam := Color(1.0, 0.70, 0.78, 1.0)
+	for mb: Dictionary in [
+		{"pos": Vector2(316, 290), "energy": 0.52, "scale": Vector2(1.7, 3.4), "rot": 0.16},
+		{"pos": Vector2(1584, 200), "energy": 0.56, "scale": Vector2(1.8, 3.5), "rot": 0.16},
+		{"pos": Vector2(2048, 345), "energy": 0.58, "scale": Vector2(1.9, 3.6), "rot": 0.14},
+		{"pos": Vector2(3104, 300), "energy": 0.62, "scale": Vector2(2.4, 4.0), "rot": 0.12},
+	]:
+		_add_moonbeam_light(root, mb["pos"] as Vector2, sanctuary_moonbeam, float(mb["energy"]), mb["scale"] as Vector2, float(mb["rot"]))
 
 	# ==========================================================================
 	# 4. LUNAR FRAGMENT GLOW HALOS (ENHANCE READABILITY OF COLLECTIBLES)
@@ -386,6 +402,7 @@ static func _get_radial_light_texture(context_node: Node, size: int = 128) -> Te
 
 static func _add_continuous_column(
 	parent: Node2D,
+	runtime: SanctuaryAtmosphereRuntime,
 	atlas_tex: Texture2D,
 	region: Rect2,
 	x_pos: float,
@@ -397,20 +414,58 @@ static func _add_continuous_column(
 	var seg_height: float = region.size.y * col_scale
 	if seg_height <= 1.0:
 		return
-	var current_y: float = bottom_y
-	while current_y > top_y:
+	var holder := Node2D.new()
+	holder.name = "GroundedColumn"
+	holder.position = Vector2(x_pos, bottom_y)
+	holder.z_index = -2
+	parent.add_child(holder)
+
+	var local_y: float = 0.0
+	var max_height: float = maxf(seg_height, bottom_y - top_y)
+	var guard: int = 0
+	while -local_y < max_height and guard < 16:
+		guard += 1
 		var spr := Sprite2D.new()
 		spr.texture = atlas_tex
 		spr.region_enabled = true
 		spr.region_rect = region
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.centered = true
 		spr.offset = Vector2(0.0, -region.size.y * 0.5)
-		spr.position = Vector2(x_pos, current_y)
+		spr.position = Vector2(0.0, local_y)
 		spr.scale = Vector2(col_scale, col_scale)
 		spr.modulate = tint
-		spr.z_index = -2
-		parent.add_child(spr)
-		current_y -= seg_height - 4.0
+		holder.add_child(spr)
+		local_y -= seg_height - 4.0
+
+	runtime.grounded_entries.append({
+		"node": holder,
+		"y_offset": 1.0,
+		"free_if_ungrounded": true,
+	})
+
+
+static func _add_moonbeam_light(
+	parent: Node2D,
+	pos: Vector2,
+	beam_color: Color,
+	beam_energy: float,
+	beam_scale: Vector2,
+	beam_rotation: float = 0.16
+) -> PointLight2D:
+	var beam := PointLight2D.new()
+	beam.name = "MoonbeamLight"
+	beam.position = pos
+	beam.rotation = beam_rotation
+	beam.scale = beam_scale
+	beam.texture = _get_radial_light_texture(parent, 128)
+	beam.color = beam_color
+	beam.energy = beam_energy
+	beam.range_z_min = -4
+	beam.range_z_max = 6
+	beam.shadow_enabled = false
+	parent.add_child(beam)
+	return beam
 
 
 static func _add_atlas_prop(
@@ -428,6 +483,7 @@ static func _add_atlas_prop(
 	spr.texture = atlas_tex
 	spr.region_enabled = true
 	spr.region_rect = region
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.centered = true
 	spr.offset = Vector2(0.0, -region.size.y * 0.5)
 	spr.position = pos
@@ -438,9 +494,8 @@ static func _add_atlas_prop(
 
 	runtime.grounded_entries.append({
 		"node": spr,
-		"y_offset": 2.0,
-		"search_up": 40.0,
-		"search_down": 96.0,
+		"y_offset": 1.0,
+		"free_if_ungrounded": true,
 	})
 	return spr
 
@@ -489,6 +544,7 @@ static func _add_torch(
 		brazier.texture = vp_tex
 		brazier.region_enabled = true
 		brazier.region_rect = VP_BRAZIER
+		brazier.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		brazier.centered = true
 		brazier.offset = Vector2(0.0, -VP_BRAZIER.size.y * 0.5)
 		brazier.scale = Vector2(1.18, 1.18)
@@ -499,6 +555,7 @@ static func _add_torch(
 	flame.name = "Flame"
 	flame.sprite_frames = _get_torch_sprite_frames()
 	flame.animation = &"burn"
+	flame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	flame.position = Vector2(0.0, -35.0)
 	flame.scale = Vector2(1.8, 2.0)
 	flame.modulate = flame_tint
@@ -515,8 +572,8 @@ static func _add_torch(
 	light.color = light_color
 	light.energy = light_energy
 	light.texture_scale = light_scale
-	light.range_z_min = -3
-	light.range_z_max = 2
+	light.range_z_min = -4
+	light.range_z_max = 4
 	holder.add_child(light)
 
 	parent.add_child(holder)
@@ -528,9 +585,8 @@ static func _add_torch(
 	})
 	runtime.grounded_entries.append({
 		"node": holder,
-		"y_offset": 2.0,
-		"search_up": 40.0,
-		"search_down": 96.0,
+		"y_offset": 1.0,
+		"free_if_ungrounded": true,
 	})
 	return holder
 
@@ -569,9 +625,8 @@ static func _add_lore_shrine(
 
 	runtime.grounded_entries.append({
 		"node": shrine,
-		"y_offset": 1.0,
-		"search_up": 44.0,
-		"search_down": 96.0,
+		"y_offset": 0.0,
+		"free_if_ungrounded": false,
 	})
 	return shrine
 
@@ -600,6 +655,7 @@ static func _add_onboarding_sign(
 		post.texture = vp_tex
 		post.region_enabled = true
 		post.region_rect = VP_SIGNPOST_DOUBLE
+		post.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		post.centered = true
 		post.offset = Vector2(0.0, -VP_SIGNPOST_DOUBLE.size.y * 0.5)
 		post.scale = Vector2(1.1, 1.1)

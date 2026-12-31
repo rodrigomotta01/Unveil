@@ -40,10 +40,13 @@ const UPGRADE_COSTS: Dictionary = {
 var coins: int = 0
 var current_level_path: String = FIRST_LEVEL_PATH
 
-# Upgrades (each 0..2)
+# Upgrades (each 0..2) & 1-point-per-stage Altar progression
 var blade_level: int = 0
 var lantern_level: int = 0
 var vigor_level: int = 0
+var upgrade_points: int = 1
+var stage_upgrade_claimed: Dictionary = {}
+var stage_points_granted: Dictionary = {"Fase1": true}
 
 # Persistent world state
 var collected_coin_ids: Dictionary = {}
@@ -170,44 +173,65 @@ func get_upgrade_cost(key: String) -> int:
 	return int(costs[current_lvl])
 
 
-func can_purchase_upgrade(key: String) -> bool:
-	var cost: int = get_upgrade_cost(key)
-	return cost >= 0 and coins >= cost
+func _get_stage_key(path: String = "") -> String:
+	var target: String = path if path != "" else current_level_path
+	if target.contains("Fase1") or target.contains("fase_1"):
+		return "Fase1"
+	if target.contains("Fase2") or target.contains("fase_2"):
+		return "Fase2"
+	if target.contains("Fase3") or target.contains("fase_3"):
+		return "Fase3"
+	var base: String = target.get_file().get_basename()
+	return base if base != "" else "Fase1"
 
 
-func purchase_upgrade(key: String) -> bool:
-	if not can_purchase_upgrade(key):
+func _grant_stage_point_if_needed(level_path: String) -> void:
+	var stage_key: String = _get_stage_key(level_path)
+	if bool(stage_points_granted.get(stage_key, false)):
+		return
+	stage_points_granted[stage_key] = true
+	upgrade_points += 1
+	upgrades_changed.emit()
+
+
+func get_upgrade_points() -> int:
+	return upgrade_points
+
+
+func has_claimed_stage_upgrade(level_path: String = "") -> bool:
+	var stage_key: String = _get_stage_key(level_path)
+	return bool(stage_upgrade_claimed.get(stage_key, false))
+
+
+func can_purchase_upgrade(upgrade_id: String) -> bool:
+	if not UPGRADE_COSTS.has(upgrade_id):
 		return false
-	var cost: int = get_upgrade_cost(key)
-	coins = maxi(0, coins - cost)
+	if upgrade_points <= 0:
+		return false
+	if has_claimed_stage_upgrade():
+		return false
+	return get_upgrade_level(upgrade_id) < MAX_UPGRADE_LEVEL
 
-	var toast_title: String = "Altar Aprimorado"
-	var toast_sub: String = ""
-	var toast_color: Color = Color(0.95, 0.82, 0.42)
 
-	match key:
+func purchase_upgrade(upgrade_id: String) -> bool:
+	if not can_purchase_upgrade(upgrade_id):
+		return false
+
+	match upgrade_id:
 		"blade":
 			blade_level = mini(blade_level + 1, MAX_UPGRADE_LEVEL)
-			toast_title = "Lâmina Lunar Nv.%d" % blade_level
-			toast_sub = "Dano %d • Velocidade +%d%%" % [get_player_damage(), blade_level * 14]
-			toast_color = Color(1.0, 0.72, 0.36)
 		"lantern":
 			lantern_level = mini(lantern_level + 1, MAX_UPGRADE_LEVEL)
-			toast_title = "Lanterna do Véu Nv.%d" % lantern_level
-			toast_sub = "Bateria %d • Dreno +%d%%" % [int(get_lantern_battery_max()), lantern_level * 32]
-			toast_color = Color(0.55, 0.90, 1.0)
 		"vigor":
 			vigor_level = mini(vigor_level + 1, MAX_UPGRADE_LEVEL)
-			toast_title = "Vigor Sombrio Nv.%d" % vigor_level
-			toast_sub = "Vida Máx %d • Dash %.2fs" % [get_player_max_health(), get_dash_cooldown()]
-			toast_color = Color(0.95, 0.42, 0.52)
 		_:
 			return false
 
+	upgrade_points = maxi(0, upgrade_points - 1)
+	stage_upgrade_claimed[_get_stage_key()] = true
+
 	AudioManager.play_sfx("upgrade", 0.0, 0.03)
-	coins_changed.emit(coins)
 	upgrades_changed.emit()
-	emit_toast(toast_title, toast_sub, toast_color)
 	_save_progress()
 	return true
 
@@ -402,7 +426,14 @@ func set_current_level(level_path: String) -> void:
 	if level_path == "":
 		return
 	current_level_path = level_path
+	_grant_stage_point_if_needed(level_path)
 	_save_progress()
+
+
+func advance_to_next_level(next_level_path: String) -> void:
+	if next_level_path == "":
+		return
+	transition_to_level(next_level_path)
 
 
 func has_save() -> bool:
@@ -436,12 +467,15 @@ func transition_to_level(level_path: String) -> void:
 	get_tree().change_scene_to_file(level_path)
 
 
-func start_new_game() -> void:
+func reset_run() -> void:
 	get_tree().paused = false
 	coins = 0
 	blade_level = 0
 	lantern_level = 0
 	vigor_level = 0
+	upgrade_points = 1
+	stage_upgrade_claimed.clear()
+	stage_points_granted = {"Fase1": true}
 	collected_coin_ids.clear()
 	activated_checkpoints.clear()
 	discovered_lore.clear()
@@ -459,6 +493,10 @@ func start_new_game() -> void:
 	upgrades_changed.emit()
 	combo_changed.emit(0, 1.0)
 	lore_updated.emit(0, TOTAL_LORE_ENTRIES)
+
+
+func start_new_game() -> void:
+	reset_run()
 	transition_to_level(FIRST_LEVEL_PATH)
 
 
@@ -538,6 +576,18 @@ func load_settings_and_progress() -> void:
 	lantern_level = clampi(int(config.get_value("progress", "lantern_level", 0)), 0, MAX_UPGRADE_LEVEL)
 	vigor_level = clampi(int(config.get_value("progress", "vigor_level", 0)), 0, MAX_UPGRADE_LEVEL)
 
+	var loaded_claimed: Variant = config.get_value("progress", "stage_upgrade_claimed", {})
+	stage_upgrade_claimed = (loaded_claimed as Dictionary).duplicate(true) if loaded_claimed is Dictionary else {}
+
+	var loaded_granted: Variant = config.get_value("progress", "stage_points_granted", null)
+	if loaded_granted is Dictionary:
+		stage_points_granted = (loaded_granted as Dictionary).duplicate(true)
+	else:
+		stage_points_granted = {"Fase1": true, _get_stage_key(current_level_path): true}
+
+	var default_pts: int = 0 if has_claimed_stage_upgrade(current_level_path) else 1
+	upgrade_points = maxi(0, int(config.get_value("progress", "upgrade_points", default_pts)))
+
 	var loaded_coins: Variant = config.get_value("progress", "collected_coin_ids", {})
 	collected_coin_ids = (loaded_coins as Dictionary).duplicate(true) if loaded_coins is Dictionary else {}
 
@@ -571,6 +621,9 @@ func _write_progress_to_config(config: ConfigFile) -> void:
 	config.set_value("progress", "blade_level", blade_level)
 	config.set_value("progress", "lantern_level", lantern_level)
 	config.set_value("progress", "vigor_level", vigor_level)
+	config.set_value("progress", "upgrade_points", upgrade_points)
+	config.set_value("progress", "stage_upgrade_claimed", stage_upgrade_claimed)
+	config.set_value("progress", "stage_points_granted", stage_points_granted)
 	config.set_value("progress", "collected_coin_ids", collected_coin_ids)
 	config.set_value("progress", "activated_checkpoints", activated_checkpoints)
 	config.set_value("progress", "discovered_lore", discovered_lore)

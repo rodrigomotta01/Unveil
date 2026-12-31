@@ -19,6 +19,7 @@ const MAX_SHAKE_OFFSET_Y: float = 12.0
 const DEFAULT_TRAUMA_DECAY: float = 2.6
 const SHAKE_FREQUENCY: float = 42.0
 const FONT_CINZEL_PATH: String = "res://assets/fonts/Cinzel.ttf"
+const VFX_SHIELD_BREAK_PATH: String = "res://assets/sprites/ui/gothic/vfx_shield_break.png"
 
 var _overlay_layer: CanvasLayer = null
 var _fade_rect: ColorRect = null
@@ -39,6 +40,7 @@ var _last_scene_instance_id: int = 0
 var _radial_light_cache: Dictionary = {}
 var _particle_fade_gradient: Gradient = null
 var _floating_text_font: Font = null
+var _shield_break_texture: Texture2D = null
 
 
 func _ready() -> void:
@@ -241,6 +243,126 @@ func spawn_burst_particles(
 	)
 
 
+## Spawns pixel-art shield-break / shield-hit VFX using vfx_shield_break.png (4 frames, 48x48 each)
+## plus crisp square pixel shards in ice-blue (#C8E4FF) and pale gold (#E8C468).
+func spawn_shield_break_vfx(world_pos: Vector2, is_break: bool = true) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	if _shield_break_texture == null and ResourceLoader.exists(VFX_SHIELD_BREAK_PATH):
+		_shield_break_texture = load(VFX_SHIELD_BREAK_PATH) as Texture2D
+
+	if _shield_break_texture != null:
+		var sprite := Sprite2D.new()
+		sprite.name = "ShieldBreakVFX"
+		sprite.texture = _shield_break_texture
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sprite.hframes = 4
+		sprite.vframes = 1
+		sprite.frame = 0
+		sprite.global_position = world_pos
+		sprite.z_index = 120
+		parent_node.add_child(sprite)
+
+		if is_break:
+			sprite.scale = Vector2(1.1, 1.1)
+			var tw: Tween = sprite.create_tween()
+			tw.set_parallel(true)
+			tw.tween_property(sprite, "global_position:y", world_pos.y - 22.0, 0.42) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sprite, "scale", Vector2(1.35, 1.35), 0.14) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sprite, "modulate:a", 0.0, 0.18).set_delay(0.24) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+			var frame_tw: Tween = sprite.create_tween()
+			frame_tw.tween_interval(0.105)
+			frame_tw.tween_callback(func() -> void:
+				if is_instance_valid(sprite):
+					sprite.frame = 1
+			)
+			frame_tw.tween_interval(0.105)
+			frame_tw.tween_callback(func() -> void:
+				if is_instance_valid(sprite):
+					sprite.frame = 2
+			)
+			frame_tw.tween_interval(0.105)
+			frame_tw.tween_callback(func() -> void:
+				if is_instance_valid(sprite):
+					sprite.frame = 3
+			)
+			frame_tw.tween_interval(0.105)
+			frame_tw.tween_callback(sprite.queue_free)
+		else:
+			sprite.scale = Vector2(0.85, 0.85)
+			sprite.modulate = Color(1.25, 1.3, 1.4, 0.95)
+			var tw: Tween = sprite.create_tween()
+			tw.set_parallel(true)
+			tw.tween_property(sprite, "global_position:y", world_pos.y - 10.0, 0.22) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sprite, "scale", Vector2(1.05, 1.05), 0.10) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(sprite, "modulate:a", 0.0, 0.12).set_delay(0.10) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.chain().tween_callback(sprite.queue_free)
+
+	# Crisp square pixel shards (#C8E4FF ice-blue & #E8C468 pale gold)
+	var ice_count: int = 10 if is_break else 5
+	var gold_count: int = 8 if is_break else 3
+	var shard_speed: float = 155.0 if is_break else 105.0
+	var shard_size: float = 3.0 if is_break else 2.2
+	_spawn_pixel_shards(parent_node, world_pos, Color("#C8E4FF"), ice_count, shard_speed, 260.0, shard_size)
+	_spawn_pixel_shards(parent_node, world_pos, Color("#E8C468"), gold_count, shard_speed * 0.85, 290.0, shard_size * 0.9)
+
+
+func _spawn_pixel_shards(
+	parent_node: Node,
+	world_pos: Vector2,
+	color: Color,
+	count: int,
+	speed: float,
+	gravity: float,
+	size: float
+) -> void:
+	var shards := CPUParticles2D.new()
+	shards.name = "ShieldPixelShards"
+	shards.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shards.global_position = world_pos
+	shards.z_index = 121
+	shards.one_shot = true
+	shards.explosiveness = 0.96
+	shards.amount = maxi(1, count)
+	shards.lifetime = 0.36
+	shards.direction = Vector2(0.0, -1.0)
+	shards.spread = 180.0
+	shards.gravity = Vector2(0.0, gravity)
+	shards.initial_velocity_min = speed * 0.45
+	shards.initial_velocity_max = speed
+	shards.scale_amount_min = maxf(1.5, size * 0.75)
+	shards.scale_amount_max = maxf(2.0, size * 1.15)
+	shards.color = color
+	shards.color_ramp = _particle_fade_gradient
+
+	parent_node.add_child(shards)
+	shards.emitting = true
+
+	shards.finished.connect(func() -> void:
+		if is_instance_valid(shards):
+			shards.queue_free()
+	, CONNECT_ONE_SHOT)
+
+	var safety_tween: Tween = shards.create_tween()
+	safety_tween.tween_interval(shards.lifetime + 0.3)
+	safety_tween.tween_callback(func() -> void:
+		if is_instance_valid(shards):
+			shards.queue_free()
+	)
+
+
 ## Returns a cached smooth radial GradientTexture2D for dynamic PointLight2D nodes.
 func get_radial_light_texture(size: int = 128) -> Texture2D:
 	var clamped_size: int = clampi(size, 16, 1024)
@@ -355,6 +477,8 @@ func _setup_shared_resources() -> void:
 	])
 	if ResourceLoader.exists(FONT_CINZEL_PATH):
 		_floating_text_font = load(FONT_CINZEL_PATH) as Font
+	if ResourceLoader.exists(VFX_SHIELD_BREAK_PATH):
+		_shield_break_texture = load(VFX_SHIELD_BREAK_PATH) as Texture2D
 
 
 func _connect_accessibility() -> void:

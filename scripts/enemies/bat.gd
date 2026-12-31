@@ -39,7 +39,7 @@ enum State {
 @export_group("Debug")
 @export var debug_ai: bool = false
 
-const KNOCKBACK_SPEED: float = 250.0
+const KNOCKBACK_SPEED: float = 280.0
 const KNOCKBACK_DURATION: float = 0.18
 const TERRAIN_LAYER_MASK: int = 1
 

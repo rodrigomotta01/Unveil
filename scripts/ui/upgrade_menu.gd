@@ -12,7 +12,6 @@ const TEX_CARD_TAROT_PATH: String = "res://assets/sprites/ui/gothic/card_dark_pi
 const TEX_PANEL_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/panel_dark_filigree.png"
 const TEX_BTN_PARCHMENT_NORMAL_PATH: String = "res://assets/sprites/ui/gothic/btn_gk_normal.png"
 const TEX_BTN_PARCHMENT_HOVER_PATH: String = "res://assets/sprites/ui/gothic/btn_gk_hover.png"
-const TEX_COIN_PATH: String = "res://assets/sprites/environment/coin-lua.png"
 
 const COLOR_BACKDROP := Color(0.03, 0.03, 0.06, 0.92)
 const COLOR_GOLD := Color("#E8C468")
@@ -27,21 +26,21 @@ const COLOR_SHADOW := Color(0.01, 0.01, 0.02, 0.95)
 const UPGRADE_CATALOG: Array[Dictionary] = [
 	{
 		"key": "blade",
-		"title": "Lâmina do Alvorecer",
+		"title": "Lâmina",
 		"art": "res://assets/sprites/ui/gothic/art_skill_blade_dark.png",
-		"desc": "Dano 1 → 2 → 3\nCadência +14% por grau",
+		"desc": "+1 Dano · +14% Velocidade",
 	},
 	{
 		"key": "lantern",
-		"title": "Lente Lunar",
+		"title": "Lanterna",
 		"art": "res://assets/sprites/ui/gothic/art_skill_lantern_dark.png",
-		"desc": "Chama +35% por grau\nDreno do Véu +32%",
+		"desc": "+35 Bateria · +32% Dreno",
 	},
 	{
 		"key": "vigor",
-		"title": "Vigor do Véu",
+		"title": "Vigor",
 		"art": "res://assets/sprites/ui/gothic/art_skill_vigor_dark.png",
-		"desc": "Vitalidade 3 → 4 → 5\nEsquiva mais rápida",
+		"desc": "+1 Vida · Dash mais rápido",
 	},
 ]
 
@@ -51,8 +50,8 @@ var _tex_card_tarot: Texture2D = null
 
 var _root: Control = null
 var _content_box: VBoxContainer = null
-var _coins_plate: PanelContainer = null
-var _coins_label: Label = null
+var _points_plate: PanelContainer = null
+var _points_label: Label = null
 var _close_button: Button = null
 var _card_refs: Dictionary = {} # key -> Dictionary of card UI nodes
 var _card_tweens: Dictionary = {} # key -> Tween
@@ -202,7 +201,7 @@ func _build_ui() -> void:
 	_content_box.add_theme_constant_override("separation", 18)
 	center.add_child(_content_box)
 
-	# --- Top Header: Title + Fragmentos Lunares Badge ---
+	# --- Top Header: Title + Upgrade Points Badge ---
 	var header_col := VBoxContainer.new()
 	header_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	header_col.add_theme_constant_override("separation", 8)
@@ -210,11 +209,11 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.name = "AltarTitle"
-	title.text = "Altar do Véu — Ascensão"
+	title.text = "Altar de Melhorias"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _font_pirata != null:
 		title.add_theme_font_override("font", _font_pirata)
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", COLOR_GOLD)
 	title.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05, 0.95))
 	title.add_theme_constant_override("outline_size", 3)
@@ -223,13 +222,13 @@ func _build_ui() -> void:
 	title.add_theme_constant_override("shadow_offset_y", 3)
 	header_col.add_child(title)
 
-	# Fragmentos Lunares Badge (centered filigree pill)
+	# Crisp Golden Upgrade Points Badge (centered filigree pill)
 	var badge_center := CenterContainer.new()
 	header_col.add_child(badge_center)
 
-	_coins_plate = PanelContainer.new()
-	_coins_plate.name = "FragmentsBadge"
-	_coins_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_points_plate = PanelContainer.new()
+	_points_plate.name = "UpgradePointsBadge"
+	_points_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var filigree_tex: Texture2D = load(TEX_PANEL_FILIGREE_PATH) as Texture2D
 	if filigree_tex != null:
 		var plate_sb := StyleBoxTexture.new()
@@ -238,65 +237,52 @@ func _build_ui() -> void:
 		plate_sb.texture_margin_right = 14.0
 		plate_sb.texture_margin_top = 10.0
 		plate_sb.texture_margin_bottom = 10.0
-		plate_sb.content_margin_left = 16.0
-		plate_sb.content_margin_right = 16.0
-		plate_sb.content_margin_top = 6.0
-		plate_sb.content_margin_bottom = 6.0
-		_coins_plate.add_theme_stylebox_override("panel", plate_sb)
+		plate_sb.content_margin_left = 26.0
+		plate_sb.content_margin_right = 26.0
+		plate_sb.content_margin_top = 8.0
+		plate_sb.content_margin_bottom = 8.0
+		_points_plate.add_theme_stylebox_override("panel", plate_sb)
 	else:
 		var fallback_sb := StyleBoxFlat.new()
 		fallback_sb.bg_color = Color(0.10, 0.08, 0.13, 0.94)
 		fallback_sb.border_color = COLOR_GOLD_RULE
 		fallback_sb.set_border_width_all(1)
-		fallback_sb.content_margin_left = 16.0
-		fallback_sb.content_margin_right = 16.0
+		fallback_sb.content_margin_left = 18.0
+		fallback_sb.content_margin_right = 18.0
 		fallback_sb.content_margin_top = 6.0
 		fallback_sb.content_margin_bottom = 6.0
-		_coins_plate.add_theme_stylebox_override("panel", fallback_sb)
-	badge_center.add_child(_coins_plate)
+		_points_plate.add_theme_stylebox_override("panel", fallback_sb)
+	badge_center.add_child(_points_plate)
 
-	var coins_row := HBoxContainer.new()
-	coins_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	coins_row.add_theme_constant_override("separation", 8)
-	_coins_plate.add_child(coins_row)
-
-	var coin_icon := TextureRect.new()
-	coin_icon.texture = load(TEX_COIN_PATH) as Texture2D
-	coin_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	coin_icon.custom_minimum_size = Vector2(20.0, 20.0)
-	coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	coin_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	coins_row.add_child(coin_icon)
-
-	_coins_label = Label.new()
-	_coins_label.name = "FragmentsCountLabel"
-	_coins_label.text = "0 Fragmentos Lunares"
+	_points_label = Label.new()
+	_points_label.name = "UpgradePointsLabel"
+	_points_label.text = "Pontos de Melhoria: 1"
+	_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _font_pixel != null:
-		_coins_label.add_theme_font_override("font", _font_pixel)
-	_coins_label.add_theme_font_size_override("font_size", 15)
-	_coins_label.add_theme_color_override("font_color", COLOR_GOLD)
-	coins_row.add_child(_coins_label)
+		_points_label.add_theme_font_override("font", _font_pixel)
+	_points_label.add_theme_font_size_override("font_size", 16)
+	_points_label.add_theme_color_override("font_color", COLOR_GOLD)
+	_points_plate.add_child(_points_label)
 
-	# --- 3 Side-by-Side Tarot Parchment Cards (230x330 each) ---
+	# --- 3 Perfectly Aligned Equal-Size Dark Pixel-Art Cards (236x336 each) ---
 	var cards_row := HBoxContainer.new()
 	cards_row.name = "TarotCardsRow"
 	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards_row.add_theme_constant_override("separation", 28)
+	cards_row.add_theme_constant_override("separation", 24)
 	_content_box.add_child(cards_row)
 
 	for entry: Dictionary in UPGRADE_CATALOG:
 		var card: Control = _create_tarot_card(entry)
 		cards_row.add_child(card)
 
-	# --- Bottom Bar: Hand-Inked Cream Parchment Footer Button ---
+	# --- Bottom Bar: Close Button ---
 	var footer_center := CenterContainer.new()
 	_content_box.add_child(footer_center)
 
 	_close_button = Button.new()
 	_close_button.name = "CloseAltarButton"
-	_close_button.text = "Fechar Altar [U / Esc]"
-	_close_button.custom_minimum_size = Vector2(226.0, 44.0)
+	_close_button.text = "Fechar [Esc]"
+	_close_button.custom_minimum_size = Vector2(210.0, 42.0)
 	_close_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_style_parchment_button(_close_button)
@@ -306,14 +292,15 @@ func _build_ui() -> void:
 	_wire_focus_neighbors()
 
 
-func _style_parchment_button(btn: Button) -> void:
+func _style_parchment_button(btn: Button, font_size: int = 16) -> void:
 	if _font_pixel != null:
 		btn.add_theme_font_override("font", _font_pixel)
-	btn.add_theme_font_size_override("font_size", 17)
+	btn.add_theme_font_size_override("font_size", font_size)
 	btn.add_theme_color_override("font_color", COLOR_IVORY)
 	btn.add_theme_color_override("font_hover_color", COLOR_GOLD)
 	btn.add_theme_color_override("font_focus_color", COLOR_GOLD)
 	btn.add_theme_color_override("font_pressed_color", COLOR_GOLD)
+	btn.add_theme_color_override("font_disabled_color", COLOR_INK_MUTED)
 
 	var tex_normal: Texture2D = load(TEX_BTN_PARCHMENT_NORMAL_PATH) as Texture2D
 	var tex_hover: Texture2D = load(TEX_BTN_PARCHMENT_HOVER_PATH) as Texture2D
@@ -345,6 +332,15 @@ func _style_parchment_button(btn: Button) -> void:
 		sb_press.modulate_color = Color(0.85, 0.82, 0.78, 1.0)
 		btn.add_theme_stylebox_override("pressed", sb_press)
 
+		var sb_dis := StyleBoxTexture.new()
+		sb_dis.texture = tex_normal
+		sb_dis.texture_margin_left = 8.0
+		sb_dis.texture_margin_right = 8.0
+		sb_dis.texture_margin_top = 8.0
+		sb_dis.texture_margin_bottom = 8.0
+		sb_dis.modulate_color = Color(0.55, 0.54, 0.60, 0.75)
+		btn.add_theme_stylebox_override("disabled", sb_dis)
+
 
 func _create_tarot_card(entry: Dictionary) -> Control:
 	var key: String = String(entry["key"])
@@ -352,10 +348,10 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 
 	var card := Control.new()
 	card.name = "TarotCard_%s" % key
-	card.custom_minimum_size = Vector2(230.0, 330.0)
-	card.pivot_offset = Vector2(115.0, 165.0)
+	card.custom_minimum_size = Vector2(236.0, 336.0)
+	card.pivot_offset = Vector2(118.0, 168.0)
 
-	# Parchment Card Backing (230x330, NEAREST)
+	# Dark Pixel-Art Card Backing (236x336, NEAREST)
 	var bg := TextureRect.new()
 	bg.name = "CardParchmentBg"
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -380,129 +376,109 @@ func _create_tarot_card(entry: Dictionary) -> Control:
 	glow_sb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
 	glow_sb.border_color = COLOR_GOLD
 	glow_sb.set_border_width_all(2)
-	glow_sb.set_corner_radius_all(8)
+	glow_sb.set_corner_radius_all(6)
 	glow_border.add_theme_stylebox_override("panel", glow_sb)
 	card.add_child(glow_border)
 
-	# Top: Card Title in Cinzel (13px, ivory-gold)
+	# Uniformly aligned vertical layout inside the card
+	var inner_margin := MarginContainer.new()
+	inner_margin.name = "CardInnerMargin"
+	inner_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner_margin.add_theme_constant_override("margin_left", 18)
+	inner_margin.add_theme_constant_override("margin_right", 18)
+	inner_margin.add_theme_constant_override("margin_top", 16)
+	inner_margin.add_theme_constant_override("margin_bottom", 18)
+	card.add_child(inner_margin)
+
+	var card_col := VBoxContainer.new()
+	card_col.name = "CardColumn"
+	card_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_col.alignment = BoxContainer.ALIGNMENT_BEGIN
+	card_col.add_theme_constant_override("separation", 8)
+	inner_margin.add_child(card_col)
+
+	# 1. Card Title (centered)
 	var title_lbl := Label.new()
 	title_lbl.name = "CardTitle"
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_lbl.text = String(entry["title"])
-	title_lbl.position = Vector2(14.0, 14.0)
-	title_lbl.size = Vector2(202.0, 28.0)
+	title_lbl.custom_minimum_size = Vector2(0.0, 28.0)
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if _font_pirata != null:
 		title_lbl.add_theme_font_override("font", _font_pirata)
-	title_lbl.add_theme_font_size_override("font_size", 20)
+	title_lbl.add_theme_font_size_override("font_size", 24)
 	title_lbl.add_theme_color_override("font_color", COLOR_GOLD)
-	card.add_child(title_lbl)
+	card_col.add_child(title_lbl)
 
-	# Middle: Dark Pixel-Art Illustration (156x112, NEAREST) centered inside the recessed window
+	# 2. Dark Pixel-Art Illustration (centered, fixed height for perfect alignment)
 	var art_rect := TextureRect.new()
 	art_rect.name = "CardIllustration"
 	art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_rect.texture = load(art_path) as Texture2D
 	art_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	art_rect.position = Vector2(37.0, 62.0)
-	art_rect.size = Vector2(156.0, 112.0)
+	art_rect.custom_minimum_size = Vector2(156.0, 112.0)
+	art_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	art_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	card.add_child(art_rect)
+	card_col.add_child(art_rect)
 
-	# Bottom section inside dark card (y=190..312)
-	var bottom_col := VBoxContainer.new()
-	bottom_col.name = "CardBottomContent"
-	bottom_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom_col.position = Vector2(20.0, 190.0)
-	bottom_col.size = Vector2(190.0, 122.0)
-	bottom_col.alignment = BoxContainer.ALIGNMENT_BEGIN
-	bottom_col.add_theme_constant_override("separation", 4)
-	card.add_child(bottom_col)
-
-	# Level pips + Rank label (NV. 0 → 1 or MÁXIMO)
+	# 3. Level Pips (○ ○ / ● ○ / ● ●)
 	var level_lbl := Label.new()
-	level_lbl.name = "LevelLabel"
+	level_lbl.name = "LevelPipsLabel"
 	level_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	level_lbl.text = "NV. 0 → 1"
+	level_lbl.text = "○  ○"
+	level_lbl.custom_minimum_size = Vector2(0.0, 22.0)
 	level_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if _font_pixel != null:
 		level_lbl.add_theme_font_override("font", _font_pixel)
-	level_lbl.add_theme_font_size_override("font_size", 13)
-	level_lbl.add_theme_color_override("font_color", COLOR_INK_CRIMSON)
-	bottom_col.add_child(level_lbl)
+	level_lbl.add_theme_font_size_override("font_size", 18)
+	level_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	card_col.add_child(level_lbl)
 
-	# Concise stat bonus description in DotGothic16 (13px, warm ivory, autowrap)
+	# 4. Concise 1-line description
 	var desc_lbl := Label.new()
 	desc_lbl.name = "DescLabel"
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_lbl.text = String(entry["desc"])
+	desc_lbl.custom_minimum_size = Vector2(0.0, 24.0)
 	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if _font_pixel != null:
 		desc_lbl.add_theme_font_override("font", _font_pixel)
-	desc_lbl.add_theme_font_size_override("font_size", 13)
+	desc_lbl.add_theme_font_size_override("font_size", 14)
 	desc_lbl.add_theme_color_override("font_color", COLOR_INK_WARM)
-	bottom_col.add_child(desc_lbl)
+	card_col.add_child(desc_lbl)
 
+	# Expanding spacer pushes action buttons to the exact same bottom Y on all 3 cards
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bottom_col.add_child(spacer)
+	card_col.add_child(spacer)
 
-	# Cost badge (✦ X Fragmentos) inside recessed bottom slot
-	var cost_panel := PanelContainer.new()
-	cost_panel.name = "CostBadge"
-	cost_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cost_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var cost_sb := StyleBoxFlat.new()
-	cost_sb.bg_color = Color(0.05, 0.05, 0.09, 0.0)
-	cost_sb.border_color = Color(0.0, 0.0, 0.0, 0.0)
-	cost_sb.content_margin_left = 10.0
-	cost_sb.content_margin_right = 10.0
-	cost_sb.content_margin_top = 2.0
-	cost_sb.content_margin_bottom = 2.0
-	cost_panel.add_theme_stylebox_override("panel", cost_sb)
-	bottom_col.add_child(cost_panel)
-
-	var cost_lbl := Label.new()
-	cost_lbl.name = "CostLabel"
-	cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cost_lbl.text = "✦ 5 Fragmentos"
-	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if _font_pixel != null:
-		cost_lbl.add_theme_font_override("font", _font_pixel)
-	cost_lbl.add_theme_font_size_override("font_size", 15)
-	cost_lbl.add_theme_color_override("font_color", COLOR_INK_DARK)
-	cost_panel.add_child(cost_lbl)
-
-	# Full-card invisible interactive Button overlay (mouse click + keyboard focus)
-	var hit_btn := Button.new()
-	hit_btn.name = "CardButton_%s" % key
-	hit_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hit_btn.flat = true
-	hit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var empty_sb := StyleBoxEmpty.new()
-	hit_btn.add_theme_stylebox_override("normal", empty_sb)
-	hit_btn.add_theme_stylebox_override("hover", empty_sb)
-	hit_btn.add_theme_stylebox_override("pressed", empty_sb)
-	hit_btn.add_theme_stylebox_override("focus", empty_sb)
-	hit_btn.add_theme_stylebox_override("disabled", empty_sb)
-	hit_btn.pressed.connect(_on_upgrade_pressed.bind(key))
-	hit_btn.mouse_entered.connect(_on_card_highlight.bind(key, true))
-	hit_btn.mouse_exited.connect(_on_card_highlight.bind(key, false))
-	hit_btn.focus_entered.connect(_on_card_highlight.bind(key, true))
-	hit_btn.focus_exited.connect(_on_card_highlight.bind(key, false))
-	card.add_child(hit_btn)
+	# 5. Aligned Action Button at bottom of card
+	var action_btn := Button.new()
+	action_btn.name = "CardButton_%s" % key
+	action_btn.text = "Consagrar (1 Pt)"
+	action_btn.custom_minimum_size = Vector2(188.0, 38.0)
+	action_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	action_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	action_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_style_parchment_button(action_btn, 15)
+	action_btn.pressed.connect(_on_upgrade_pressed.bind(key))
+	action_btn.mouse_entered.connect(_on_card_highlight.bind(key, true))
+	action_btn.mouse_exited.connect(_on_card_highlight.bind(key, false))
+	action_btn.focus_entered.connect(_on_card_highlight.bind(key, true))
+	action_btn.focus_exited.connect(_on_card_highlight.bind(key, false))
+	card_col.add_child(action_btn)
 
 	_card_refs[key] = {
 		"card": card,
 		"glow": glow_border,
 		"level_label": level_lbl,
-		"cost_panel": cost_panel,
-		"cost_label": cost_lbl,
-		"button": hit_btn,
+		"button": action_btn,
 		"affordable": false,
 	}
 	return card
@@ -567,10 +543,24 @@ func _focus_first_interactive() -> void:
 		_close_button.grab_focus()
 
 
+func _format_level_pips(level: int, max_level: int) -> String:
+	var parts: PackedStringArray = []
+	for i: int in range(max_level):
+		parts.append("●" if i < level else "○")
+	return "  ".join(parts)
+
+
 func _refresh_ui() -> void:
-	if is_instance_valid(_coins_label):
-		var suffix: String = "Fragmento Lunar" if GameState.coins == 1 else "Fragmentos Lunares"
-		_coins_label.text = "%d %s" % [GameState.coins, suffix]
+	var pts: int = GameState.get_upgrade_points()
+	var claimed_stage: bool = GameState.has_claimed_stage_upgrade()
+
+	if is_instance_valid(_points_label):
+		if claimed_stage:
+			_points_label.text = "Melhoria desta fase concluída"
+			_points_label.add_theme_color_override("font_color", COLOR_INK_WARM)
+		else:
+			_points_label.text = "Pontos de Melhoria: %d" % pts
+			_points_label.add_theme_color_override("font_color", COLOR_GOLD if pts > 0 else COLOR_INK_MUTED)
 
 	for entry: Dictionary in UPGRADE_CATALOG:
 		var key: String = String(entry["key"])
@@ -578,43 +568,36 @@ func _refresh_ui() -> void:
 		var card: Control = ref["card"] as Control
 		var glow: Control = ref["glow"] as Control
 		var level_lbl: Label = ref["level_label"] as Label
-		var cost_lbl: Label = ref["cost_label"] as Label
 		var buy_btn: Button = ref["button"] as Button
 
 		var lvl: int = GameState.get_upgrade_level(key)
-		var cost: int = GameState.get_upgrade_cost(key)
-		var is_max: bool = cost < 0 or lvl >= GameState.MAX_UPGRADE_LEVEL
+		var is_max: bool = lvl >= GameState.MAX_UPGRADE_LEVEL
 		var can_buy: bool = not is_max and GameState.can_purchase_upgrade(key)
 
 		ref["affordable"] = can_buy
+		level_lbl.text = _format_level_pips(lvl, GameState.MAX_UPGRADE_LEVEL)
 
 		if is_max:
-			level_lbl.text = "✦ MÁXIMO (%d/%d)" % [lvl, GameState.MAX_UPGRADE_LEVEL]
-			level_lbl.add_theme_color_override("font_color", COLOR_INK_WARM)
-			cost_lbl.text = "✦ CONSAGRADO"
-			cost_lbl.add_theme_color_override("font_color", COLOR_INK_MUTED)
+			level_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+			buy_btn.text = "Consagrado"
 			buy_btn.disabled = true
 			buy_btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
-			card.modulate = Color(0.76, 0.74, 0.70, 0.92)
+			card.modulate = Color(0.84, 0.82, 0.78, 0.96)
 			card.scale = Vector2.ONE
 			if is_instance_valid(glow):
 				glow.visible = false
 		elif can_buy:
-			level_lbl.text = "NV. %d → %d" % [lvl, lvl + 1]
-			level_lbl.add_theme_color_override("font_color", COLOR_INK_CRIMSON)
-			cost_lbl.text = "✦ %d Fragmentos" % cost
-			cost_lbl.add_theme_color_override("font_color", COLOR_INK_DARK)
+			level_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+			buy_btn.text = "Consagrar (1 Pt)"
 			buy_btn.disabled = false
 			buy_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			card.modulate = Color.WHITE
 		else:
-			level_lbl.text = "NV. %d → %d" % [lvl, lvl + 1]
 			level_lbl.add_theme_color_override("font_color", COLOR_INK_MUTED)
-			cost_lbl.text = "✦ %d Fragmentos" % cost
-			cost_lbl.add_theme_color_override("font_color", COLOR_INK_MUTED)
+			buy_btn.text = "1 por Fase" if claimed_stage else "Sem Pontos"
 			buy_btn.disabled = true
 			buy_btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
-			card.modulate = Color(0.72, 0.69, 0.66, 0.90)
+			card.modulate = Color(0.74, 0.72, 0.70, 0.92)
 			card.scale = Vector2.ONE
 			if is_instance_valid(glow):
 				glow.visible = false
@@ -639,12 +622,12 @@ func _on_upgrade_pressed(key: String) -> void:
 
 
 func _play_purchase_feedback(key: String) -> void:
-	if is_instance_valid(_coins_plate):
-		_coins_plate.pivot_offset = _coins_plate.size * 0.5
+	if is_instance_valid(_points_plate):
+		_points_plate.pivot_offset = _points_plate.size * 0.5
 		var ctw: Tween = create_tween()
 		ctw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		ctw.tween_property(_coins_plate, "scale", Vector2(1.08, 1.08), 0.08)
-		ctw.tween_property(_coins_plate, "scale", Vector2.ONE, 0.16)
+		ctw.tween_property(_points_plate, "scale", Vector2(1.08, 1.08), 0.08)
+		ctw.tween_property(_points_plate, "scale", Vector2.ONE, 0.16)
 
 	if not _card_refs.has(key):
 		return

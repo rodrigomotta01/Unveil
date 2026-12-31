@@ -66,21 +66,21 @@ func _build_contextual_hint() -> void:
 
 	_hint_label = Label.new()
 	_hint_label.name = "ContextualHint"
-	_hint_label.text = "[E] Descansar   ·   [U] Relicário"
+	_hint_label.text = "[E]"
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _cached_hint_font != null:
 		_hint_label.add_theme_font_override("font", _cached_hint_font)
-	_hint_label.add_theme_font_size_override("font_size", 13)
+	_hint_label.add_theme_font_size_override("font_size", 14)
 	_hint_label.add_theme_color_override("font_color", Color(0.92, 0.85, 0.70, 0.96))
 	_hint_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04, 0.95))
 	_hint_label.add_theme_constant_override("outline_size", 3)
 	_hint_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.02, 0.78))
 	_hint_label.add_theme_constant_override("shadow_offset_x", 1)
 	_hint_label.add_theme_constant_override("shadow_offset_y", 2)
-	_hint_label.size = Vector2(300.0, 26.0)
-	_hint_label.position = Vector2(-150.0, -124.0)
+	_hint_label.size = Vector2(60.0, 24.0)
+	_hint_label.position = Vector2(-30.0, -118.0)
 	_hint_label.z_index = 25
 	_hint_label.visible = false
 	_hint_label.modulate.a = 0.0

@@ -83,6 +83,18 @@ class AtmosphereRuntime extends Node:
 		_sync_accessibility()
 		call_deferred("_snap_grounded_deferred")
 
+	func _snap_to_floor(space_state: PhysicsDirectSpaceState2D, world_pos: Vector2) -> Variant:
+		var origin: Vector2 = world_pos + Vector2(0.0, -48.0)
+		var target: Vector2 = world_pos + Vector2(0.0, 180.0)
+		var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		var hit: Dictionary = space_state.intersect_ray(query)
+		if hit.is_empty():
+			return null
+		var hit_pos: Vector2 = hit["position"] as Vector2
+		return Vector2(world_pos.x, hit_pos.y)
+
 	func _snap_grounded_deferred() -> void:
 		if _snapped:
 			return
@@ -105,34 +117,30 @@ class AtmosphereRuntime extends Node:
 			if not is_instance_valid(node):
 				continue
 			var y_offset: float = float(entry.get("y_offset", 0.0))
-			var search_up: float = float(entry.get("search_up", 48.0))
-			var search_down: float = float(entry.get("search_down", 130.0))
-
-			var origin := Vector2(node.global_position.x, node.global_position.y - search_up)
-			var target := Vector2(node.global_position.x, node.global_position.y + search_down)
-			var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
-			query.collide_with_areas = false
-			query.collide_with_bodies = true
-			var hit: Dictionary = space_state.intersect_ray(query)
-			if not hit.is_empty():
-				var hit_pos: Vector2 = hit["position"] as Vector2
-				node.global_position.y = hit_pos.y + y_offset
+			var free_if_ungrounded: bool = bool(entry.get("free_if_ungrounded", true))
+			var snapped: Variant = _snap_to_floor(space_state, node.global_position)
+			if snapped is Vector2:
+				var snapped_pos: Vector2 = snapped as Vector2
+				node.global_position.y = snapped_pos.y + y_offset
+			elif free_if_ungrounded:
+				node.queue_free()
 
 	func _process(delta: float) -> void:
 		_time += delta
 		var calm: bool = _is_reduced_flashes()
 
-		# Organic multi-sine torch light flicker.
+		# Organic multi-sine torch & campfire light flicker.
 		for item: Dictionary in torch_lights:
 			var light: PointLight2D = item.get("light") as PointLight2D
 			if not is_instance_valid(light):
 				continue
 			var base_e: float = float(item.get("energy", 1.0))
 			var phase: float = float(item.get("phase", 0.0))
+			var amp: float = float(item.get("amp", 1.0))
 			if calm:
 				light.energy = base_e
 			else:
-				var flick: float = sin(_time * 7.3 + phase) * 0.08 + sin(_time * 13.7 + phase * 1.7) * 0.05
+				var flick: float = (sin(_time * 6.8 + phase) * 0.08 + sin(_time * 12.9 + phase * 1.7) * 0.05) * amp
 				light.energy = maxf(0.25, base_e + flick)
 
 		# Keep biome ambient particles centered around active player/camera.
@@ -197,62 +205,70 @@ static func decorate_fase_1(level: Node2D) -> void:
 	var runtime := _attach_runtime(root, level)
 
 	var vp_tex: Texture2D = load(TEX_VILLAGE_PROPS_PATH) as Texture2D
-	var cross_tex: Texture2D = load(TEX_TX_VILLAGE_PATH) as Texture2D
 	var dc_tex: Texture2D = load(TEX_DUNGEON_CASTLE_PATH) as Texture2D
 
-	var forest_tint := Color(0.76, 0.82, 0.94, 0.94)
-	var torch_flame_tint := Color(1.48, 0.88, 0.36, 1.0)
-	var torch_light_color := Color(1.0, 0.72, 0.36, 1.0)
+	var forest_tint := Color(0.78, 0.84, 0.95, 0.94)
+	var torch_flame_tint := Color(1.52, 0.86, 0.34, 1.0)
+	var torch_light_color := Color(1.0, 0.62, 0.27, 1.0) # Warm amber #FF9E44
+	var moonbeam_color := Color(0.62, 0.80, 1.0, 1.0)
 
-	# --- Architectural & environmental village/forest props (z_index = -1) ---
+	# --- Register Fase 1 Campfires (Fogueira1 & Fogueira2) for gentle warm flicker ---
+	for idx: int in range(2):
+		var fog_name: String = "Fogueira%d" % (idx + 1)
+		var fog_light: PointLight2D = level.get_node_or_null("Background Elements/%s/LuzFogueira" % fog_name) as PointLight2D
+		if is_instance_valid(fog_light):
+			runtime.torch_lights.append({
+				"light": fog_light,
+				"energy": fog_light.energy,
+				"phase": float(idx) * 2.31,
+				"amp": 1.35,
+			})
+
+	# --- Curated, clean landmark props (z_index = -1, zero clutter around campfires) ---
 	var village_props: Array[Dictionary] = [
-		{"pos": Vector2(280, 512), "region": VP_STONE_WALL, "scale": Vector2(1.4, 1.4)},
-		{"pos": Vector2(465, 496), "region": VP_FENCE, "scale": Vector2(1.3, 1.3)},
-		{"pos": Vector2(690, 448), "region": VP_BUSH_A, "scale": Vector2(1.35, 1.35)},
-		{"pos": Vector2(880, 448), "region": VP_GRAVE_CROSS, "scale": Vector2(1.35, 1.35)},
-		{"pos": Vector2(1055, 448), "region": VP_BENCH, "scale": Vector2(1.2, 1.2)},
-		{"pos": Vector2(1285, 448), "region": VP_CRATE_LG, "scale": Vector2(1.2, 1.2)},
-		{"pos": Vector2(1322, 448), "region": VP_BARREL, "scale": Vector2(1.2, 1.2)},
-		{"pos": Vector2(1705, 352), "region": VP_WELL, "scale": Vector2(1.15, 1.15)},
-		{"pos": Vector2(2260, 448), "region": VP_STONE_WALL, "scale": Vector2(1.35, 1.35)},
+		{"pos": Vector2(280, 512), "region": VP_STONE_WALL, "scale": Vector2(1.35, 1.35)},
 		{"pos": Vector2(2460, 448), "region": VP_STATUE_HOODED, "scale": Vector2(1.45, 1.45)},
-		{"pos": Vector2(2760, 384), "region": VP_GRAVE_RIP, "scale": Vector2(1.3, 1.3)},
-		{"pos": Vector2(2985, 448), "region": VP_BUSH_B, "scale": Vector2(1.3, 1.3)},
-		{"pos": Vector2(3985, 288), "region": VP_STATUE_HOODED, "scale": Vector2(1.4, 1.4)},
 		{"pos": Vector2(4490, 384), "region": VP_RUNESTONE, "scale": Vector2(1.4, 1.4)},
 		{"pos": Vector2(6510, 160), "region": VP_GRAVE_CELTIC, "scale": Vector2(1.35, 1.35)},
-		{"pos": Vector2(8525, 192), "region": VP_STONE_WALL, "scale": Vector2(1.2, 1.2)},
-		{"pos": Vector2(10420, 288), "region": VP_FENCE, "scale": Vector2(1.3, 1.3)},
-		{"pos": Vector2(12380, 416), "region": VP_BANNER, "scale": Vector2(1.35, 1.35)},
-		{"pos": Vector2(13755, 352), "region": VP_STATUE_HOODED, "scale": Vector2(1.55, 1.55)},
+		{"pos": Vector2(10420, 288), "region": VP_FENCE, "scale": Vector2(1.25, 1.25)},
+		{"pos": Vector2(13755, 352), "region": VP_STATUE_HOODED, "scale": Vector2(1.5, 1.5)},
 	]
 	for p: Dictionary in village_props:
 		_add_atlas_prop(root, runtime, vp_tex, p["region"] as Rect2, p["pos"] as Vector2, p["scale"] as Vector2, forest_tint)
 
-	# Gothic stone crosses & ancient dead trees framing key forest milestones.
-	if cross_tex != null:
-		for cpos: Vector2 in [Vector2(920, 448), Vector2(4140, 288), Vector2(8660, 192), Vector2(13660, 352)]:
-			_add_full_prop(root, runtime, cross_tex, cpos, Vector2(1.05, 1.05), forest_tint)
 	if dc_tex != null:
-		_add_atlas_prop(root, runtime, dc_tex, DC_DEAD_TREE_A, Vector2(1890, 352), Vector2(1.9, 1.9), Color(0.62, 0.70, 0.85, 0.88))
-		_add_atlas_prop(root, runtime, dc_tex, DC_GOTHIC_ARCH, Vector2(13876, 352), Vector2(2.2, 2.2), Color(0.68, 0.76, 0.92, 0.92))
+		_add_atlas_prop(root, runtime, dc_tex, DC_DEAD_TREE_A, Vector2(1910, 352), Vector2(1.85, 1.85), Color(0.64, 0.72, 0.88, 0.90))
+		_add_atlas_prop(root, runtime, dc_tex, DC_GOTHIC_ARCH, Vector2(13876, 352), Vector2(2.2, 2.2), Color(0.70, 0.78, 0.94, 0.94))
 
-	# --- Warm guiding torches along the nocturnal forest trail ---
+	# --- Warm amber guiding braziers along the nocturnal forest trail ---
 	var fase1_torches: Array[Vector2] = [
 		Vector2(440, 512),
-		Vector2(1015, 448),
-		Vector2(1415, 448),
-		Vector2(2330, 448),
+		Vector2(1360, 448),
 		Vector2(4020, 288),
-		Vector2(4595, 384),
 		Vector2(6540, 160),
-		Vector2(8550, 192),
 		Vector2(10455, 288),
-		Vector2(12405, 416),
 		Vector2(13720, 352),
 	]
 	for i: int in range(fase1_torches.size()):
-		_add_torch(root, runtime, vp_tex, fase1_torches[i], torch_flame_tint, torch_light_color, 0.95, 2.7, float(i) * 1.37)
+		_add_torch(root, runtime, vp_tex, fase1_torches[i], torch_flame_tint, torch_light_color, 1.25, 3.2, float(i) * 1.37)
+
+	# --- Subtle downward directional moonlight beams at key landmarks & Lore Altars ---
+	var moonbeams: Array[Dictionary] = [
+		{"pos": Vector2(390, 340), "energy": 0.48, "scale": Vector2(1.8, 3.6), "rot": 0.22},
+		{"pos": Vector2(960, 290), "energy": 0.56, "scale": Vector2(1.6, 3.4), "rot": 0.20},
+		{"pos": Vector2(4555, 230), "energy": 0.52, "scale": Vector2(1.7, 3.4), "rot": 0.22},
+		{"pos": Vector2(8470, 50), "energy": 0.56, "scale": Vector2(1.6, 3.4), "rot": 0.20},
+		{"pos": Vector2(13860, 195), "energy": 0.60, "scale": Vector2(2.0, 3.8), "rot": 0.18},
+	]
+	for mb: Dictionary in moonbeams:
+		_add_moonbeam_light(
+			root,
+			mb["pos"] as Vector2,
+			moonbeam_color,
+			float(mb["energy"]),
+			mb["scale"] as Vector2,
+			float(mb["rot"])
+		)
 
 	# --- Visual Onboarding Signs (subtle, proximity-faded, diegetic) ---
 	_add_onboarding_sign(
@@ -293,16 +309,16 @@ static func decorate_fase_1(level: Node2D) -> void:
 	# --- Nocturnal Forest Fireflies (emerald-gold) ---
 	runtime.ambient_emitter = _create_ambient_particles(
 		root,
-		30,
+		26,
 		Color(0.78, 1.0, 0.56, 0.88),
 		Vector2(0.0, -14.0),
 		12.0,
 		26.0,
-		2.8
+		2.6
 	)
 
-	# --- Cinematic Vignette (Nocturnal Midnight Blue) ---
-	runtime.vignette_material = _mount_vignette(level, Color(0.03, 0.06, 0.13, 1.0), 0.40)
+	# --- Cinematic Vignette (Nocturnal Midnight Blue, lifted for readability) ---
+	runtime.vignette_material = _mount_vignette(level, Color(0.03, 0.06, 0.13, 1.0), 0.26)
 
 
 static func decorate_fase_2(level: Node2D) -> void:
@@ -342,10 +358,6 @@ static func decorate_fase_2(level: Node2D) -> void:
 		]
 		for p: Dictionary in castle_props:
 			_add_atlas_prop(root, runtime, dc_tex, p["region"] as Rect2, p["pos"] as Vector2, p["scale"] as Vector2, ruin_tint)
-
-		# Elevated gothic window silhouettes for depth on background walls (no ground snap).
-		for wpos: Vector2 in [Vector2(280, 370), Vector2(820, 365), Vector2(2040, 360), Vector2(3855, 185), Vector2(4950, 235)]:
-			_add_floating_prop(root, dc_tex, DC_GOTHIC_WINDOW, wpos, Vector2(2.2, 2.2), Color(0.58, 0.54, 0.84, 0.65))
 
 	if vp_tex != null:
 		for spos: Vector2 in [Vector2(300, 528), Vector2(1030, 528), Vector2(4790, 384)]:
@@ -400,7 +412,7 @@ static func decorate_fase_2(level: Node2D) -> void:
 	)
 
 	# --- Cinematic Vignette (Deep Ruins Violet) ---
-	runtime.vignette_material = _mount_vignette(level, Color(0.06, 0.04, 0.14, 1.0), 0.44)
+	runtime.vignette_material = _mount_vignette(level, Color(0.06, 0.04, 0.14, 1.0), 0.28)
 
 
 static func decorate_fase_3(level: Node2D) -> void:
@@ -432,7 +444,7 @@ static func decorate_fase_3(level: Node2D) -> void:
 		for p: Dictionary in approach_props:
 			_add_atlas_prop(root, runtime, dc_tex, p["region"] as Rect2, p["pos"] as Vector2, p["scale"] as Vector2, sanctuary_tint)
 
-		# Boss Arena monumental cathedral columns & arches (pure backdrop at z_index = -1, never obstructing arena).
+		# Boss Arena monumental cathedral columns & arches (ground-snapped at z_index = -1).
 		var arena_backdrop: Array[Dictionary] = [
 			{"pos": Vector2(1140, 560), "region": DC_THICK_COLUMN, "scale": Vector2(2.3, 3.0)},
 			{"pos": Vector2(1500, 560), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.7, 2.7)},
@@ -441,11 +453,7 @@ static func decorate_fase_3(level: Node2D) -> void:
 			{"pos": Vector2(2730, 560), "region": DC_THICK_COLUMN, "scale": Vector2(2.3, 3.0)},
 		]
 		for a: Dictionary in arena_backdrop:
-			_add_floating_prop(root, dc_tex, a["region"] as Rect2, a["pos"] as Vector2, a["scale"] as Vector2, arena_bg_tint, true)
-
-		# High sanctuary gothic windows behind the Boss Arena.
-		for wpos: Vector2 in [Vector2(1320, 220), Vector2(1720, 190), Vector2(2150, 190), Vector2(2550, 220)]:
-			_add_floating_prop(root, dc_tex, DC_GOTHIC_WINDOW, wpos, Vector2(2.5, 2.6), Color(0.82, 0.42, 0.56, 0.62))
+			_add_atlas_prop(root, runtime, dc_tex, a["region"] as Rect2, a["pos"] as Vector2, a["scale"] as Vector2, arena_bg_tint)
 
 	if vp_tex != null:
 		for bpos: Vector2 in [Vector2(-15, 512), Vector2(340, 416), Vector2(545, 416)]:
@@ -565,6 +573,7 @@ static func _add_atlas_prop(
 	spr.texture = atlas_tex
 	spr.region_enabled = true
 	spr.region_rect = region
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.centered = true
 	# Shift sprite upward by half its height so position (0, 0) sits on the ground.
 	spr.offset = Vector2(0.0, -region.size.y * 0.5)
@@ -576,9 +585,8 @@ static func _add_atlas_prop(
 
 	runtime.grounded_entries.append({
 		"node": spr,
-		"y_offset": 2.0,
-		"search_up": 48.0,
-		"search_down": 120.0,
+		"y_offset": 1.0,
+		"free_if_ungrounded": true,
 	})
 	return spr
 
@@ -595,6 +603,7 @@ static func _add_full_prop(
 		return null
 	var spr := Sprite2D.new()
 	spr.texture = tex
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.centered = true
 	spr.offset = Vector2(0.0, -tex.get_size().y * 0.5)
 	spr.position = pos
@@ -605,37 +614,33 @@ static func _add_full_prop(
 
 	runtime.grounded_entries.append({
 		"node": spr,
-		"y_offset": 2.0,
-		"search_up": 48.0,
-		"search_down": 120.0,
+		"y_offset": 1.0,
+		"free_if_ungrounded": true,
 	})
 	return spr
 
 
-static func _add_floating_prop(
+static func _add_moonbeam_light(
 	parent: Node2D,
-	atlas_tex: Texture2D,
-	region: Rect2,
 	pos: Vector2,
-	prop_scale: Vector2,
-	tint: Color,
-	bottom_aligned: bool = false
-) -> Sprite2D:
-	if atlas_tex == null:
-		return null
-	var spr := Sprite2D.new()
-	spr.texture = atlas_tex
-	spr.region_enabled = true
-	spr.region_rect = region
-	spr.centered = true
-	if bottom_aligned:
-		spr.offset = Vector2(0.0, -region.size.y * 0.5)
-	spr.position = pos
-	spr.scale = prop_scale
-	spr.modulate = tint
-	spr.z_index = -1
-	parent.add_child(spr)
-	return spr
+	beam_color: Color,
+	beam_energy: float,
+	beam_scale: Vector2,
+	beam_rotation: float = 0.20
+) -> PointLight2D:
+	var beam := PointLight2D.new()
+	beam.name = "MoonbeamLight"
+	beam.position = pos
+	beam.rotation = beam_rotation
+	beam.scale = beam_scale
+	beam.texture = _get_radial_light_texture(parent, 128)
+	beam.color = beam_color
+	beam.energy = beam_energy
+	beam.range_z_min = -4
+	beam.range_z_max = 4
+	beam.shadow_enabled = false
+	parent.add_child(beam)
+	return beam
 
 
 static func _get_torch_sprite_frames() -> SpriteFrames:
@@ -685,16 +690,18 @@ static func _add_torch(
 		brazier.texture = vp_tex
 		brazier.region_enabled = true
 		brazier.region_rect = VP_BRAZIER
+		brazier.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		brazier.centered = true
 		brazier.offset = Vector2(0.0, -VP_BRAZIER.size.y * 0.5)
 		brazier.scale = Vector2(1.15, 1.15)
-		brazier.modulate = Color(0.82, 0.80, 0.88, 1.0)
+		brazier.modulate = Color(0.84, 0.80, 0.88, 1.0)
 		holder.add_child(brazier)
 
 	var flame := AnimatedSprite2D.new()
 	flame.name = "Flame"
 	flame.sprite_frames = _get_torch_sprite_frames()
 	flame.animation = &"burn"
+	flame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	flame.position = Vector2(0.0, -34.0)
 	flame.scale = Vector2(1.75, 1.95)
 	flame.modulate = flame_tint
@@ -711,8 +718,8 @@ static func _add_torch(
 	light.color = light_color
 	light.energy = light_energy
 	light.texture_scale = light_scale
-	light.range_z_min = -2
-	light.range_z_max = 2
+	light.range_z_min = -4
+	light.range_z_max = 4
 	holder.add_child(light)
 
 	parent.add_child(holder)
@@ -725,9 +732,8 @@ static func _add_torch(
 	if snap_to_floor:
 		runtime.grounded_entries.append({
 			"node": holder,
-			"y_offset": 2.0,
-			"search_up": 48.0,
-			"search_down": 120.0,
+			"y_offset": 1.0,
+			"free_if_ungrounded": true,
 		})
 	return holder
 
@@ -750,9 +756,8 @@ static func _add_lore_shrine(
 
 	runtime.grounded_entries.append({
 		"node": shrine,
-		"y_offset": 1.0,
-		"search_up": 52.0,
-		"search_down": 140.0,
+		"y_offset": 0.0,
+		"free_if_ungrounded": false,
 	})
 	return shrine
 
@@ -781,6 +786,7 @@ static func _add_onboarding_sign(
 		post.texture = vp_tex
 		post.region_enabled = true
 		post.region_rect = VP_SIGNPOST_DOUBLE
+		post.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		post.centered = true
 		post.offset = Vector2(0.0, -VP_SIGNPOST_DOUBLE.size.y * 0.5)
 		post.scale = Vector2(1.1, 1.1)

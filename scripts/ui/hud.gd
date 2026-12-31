@@ -492,16 +492,17 @@ func _build_top_right_status() -> void:
 	col.add_theme_constant_override("separation", 6)
 	margin.add_child(col)
 
-	# Level Name in PirataOne-Regular
+	# Level Name hidden to keep top-right minimalist
 	_level_label = Label.new()
 	_level_label.name = "LevelNameLabel"
 	_level_label.text = GameState.get_level_display_name()
+	_level_label.visible = false
 	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_level_label.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_style_label(_level_label, _font_pirata, 19, COLOR_IVORY, 2, 2)
 	col.add_child(_level_label)
 
-	# Compact Filigree Dark Counter Box (panel_dark_filigree.png 9-slice, 10px margins)
+	# Compact Filigree Dark Counter Box — Moon Coins only
 	_counter_box = PanelContainer.new()
 	_counter_box.name = "FiligreeCounterBox"
 	_counter_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -516,26 +517,26 @@ func _build_top_right_status() -> void:
 		box_sb.texture_margin_right = 12.0
 		box_sb.texture_margin_top = 10.0
 		box_sb.texture_margin_bottom = 10.0
-		box_sb.content_margin_left = 12.0
+		box_sb.content_margin_left = 10.0
 		box_sb.content_margin_right = 12.0
-		box_sb.content_margin_top = 6.0
-		box_sb.content_margin_bottom = 6.0
+		box_sb.content_margin_top = 5.0
+		box_sb.content_margin_bottom = 5.0
 		_counter_box.add_theme_stylebox_override("panel", box_sb)
 	else:
 		var fallback_sb := StyleBoxFlat.new()
 		fallback_sb.bg_color = Color(0.08, 0.07, 0.10, 0.90)
 		fallback_sb.border_color = COLOR_GOLD_RULE
 		fallback_sb.set_border_width_all(1)
-		fallback_sb.content_margin_left = 12.0
+		fallback_sb.content_margin_left = 10.0
 		fallback_sb.content_margin_right = 12.0
-		fallback_sb.content_margin_top = 6.0
-		fallback_sb.content_margin_bottom = 6.0
+		fallback_sb.content_margin_top = 5.0
+		fallback_sb.content_margin_bottom = 5.0
 		_counter_box.add_theme_stylebox_override("panel", fallback_sb)
 	col.add_child(_counter_box)
 
 	var counter_row := HBoxContainer.new()
 	counter_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	counter_row.add_theme_constant_override("separation", 8)
+	counter_row.add_theme_constant_override("separation", 7)
 	_counter_box.add_child(counter_row)
 
 	var coin_icon := TextureRect.new()
@@ -553,10 +554,10 @@ func _build_top_right_status() -> void:
 	_coin_label.text = "0"
 	_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_coin_label.custom_minimum_size = Vector2(20.0, 0.0)
-	_style_label(_coin_label, _font_pixel, 16, COLOR_GOLD, 1, 2)
+	_style_label(_coin_label, _font_pixel, 16, Color("#DCEAF8"), 1, 2)
 	counter_row.add_child(_coin_label)
 
-	# Optional Lore count cleanly beside coins when > 0
+	# Lore counter kept hidden to avoid top-right HUD clutter
 	_lore_sep = ColorRect.new()
 	_lore_sep.name = "LoreSeparator"
 	_lore_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -589,33 +590,35 @@ func _build_top_right_status() -> void:
 	_style_label(_lore_label, _font_pixel, 13, COLOR_MUTED, 1, 1)
 	_lore_group.add_child(_lore_label)
 
-	# Frameless Combo Counter
+	# Ultra-clean frameless Combo Counter (only visible when combo >= 2: "x2", "x3", ...)
 	_combo_box = VBoxContainer.new()
 	_combo_box.name = "ComboReadout"
 	_combo_box.visible = false
 	_combo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combo_box.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_combo_box.add_theme_constant_override("separation", 3)
+	_combo_box.add_theme_constant_override("separation", 0)
 	col.add_child(_combo_box)
 
 	var combo_top := HBoxContainer.new()
 	combo_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combo_top.size_flags_horizontal = Control.SIZE_SHRINK_END
-	combo_top.add_theme_constant_override("separation", 6)
+	combo_top.add_theme_constant_override("separation", 0)
 	_combo_box.add_child(combo_top)
 
 	_combo_label = Label.new()
-	_combo_label.text = "×2"
-	_style_label(_combo_label, _font_pirata, 24, COLOR_GOLD, 2, 2)
+	_combo_label.text = "x2"
+	_style_label(_combo_label, _font_pirata, 22, COLOR_GOLD, 2, 2)
 	combo_top.add_child(_combo_label)
 
 	_combo_mult_label = Label.new()
-	_combo_mult_label.text = "1.2×"
+	_combo_mult_label.text = ""
+	_combo_mult_label.visible = false
 	_combo_mult_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_style_label(_combo_mult_label, _font_pixel, 13, COLOR_MUTED, 1, 1)
 	combo_top.add_child(_combo_mult_label)
 
 	_combo_timer_bar = ProgressBar.new()
+	_combo_timer_bar.visible = false
 	_combo_timer_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combo_timer_bar.show_percentage = false
 	_combo_timer_bar.max_value = 100.0
@@ -868,52 +871,9 @@ func _build_boss_hud() -> void:
 # --- BOTTOM-CENTER: SUBTLE ONBOARDING RIBBON (FASE 1 ONLY) ---
 
 func _build_onboarding_ribbon() -> void:
-	var scene_path: String = ""
-	var tree: SceneTree = get_tree()
-	if tree != null and is_instance_valid(tree.current_scene):
-		scene_path = tree.current_scene.scene_file_path
-	var is_fase_1: bool = scene_path.contains("Fase1") or (scene_path == "" and GameState.current_level_path.contains("Fase1"))
-	if not is_fase_1:
-		_onboarding_dismissed = true
-		return
-
-	_onboarding_root = Control.new()
-	_onboarding_root.name = "OnboardingRibbon"
-	_onboarding_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_onboarding_root.anchor_left = 0.5
-	_onboarding_root.anchor_right = 0.5
-	_onboarding_root.anchor_top = 1.0
-	_onboarding_root.anchor_bottom = 1.0
-	_onboarding_root.offset_left = -420.0
-	_onboarding_root.offset_right = 420.0
-	_onboarding_root.offset_top = -50.0
-	_onboarding_root.offset_bottom = -16.0
-	_onboarding_root.modulate.a = 0.0
-	_hud_root.add_child(_onboarding_root)
-
-	var ribbon_bg := Panel.new()
-	ribbon_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ribbon_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var rib_sb := StyleBoxFlat.new()
-	rib_sb.bg_color = Color(0.06, 0.05, 0.08, 0.78)
-	rib_sb.border_width_top = 1
-	rib_sb.border_width_bottom = 1
-	rib_sb.border_color = Color(COLOR_GOLD_RULE.r, COLOR_GOLD_RULE.g, COLOR_GOLD_RULE.b, 0.65)
-	ribbon_bg.add_theme_stylebox_override("panel", rib_sb)
-	_onboarding_root.add_child(ribbon_bg)
-
-	var hint_lbl := Label.new()
-	hint_lbl.text = "A / D  Mover   ·   Espaço  Pular   ·   Shift  Esquivar   ·   Botão Direito  Lanterna   ·   Botão Esquerdo  Golpear"
-	hint_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_label(hint_lbl, _font_pixel, 12, COLOR_IVORY, 1, 1)
-	_onboarding_root.add_child(hint_lbl)
-
-	var tw: Tween = create_tween()
-	tw.tween_interval(0.55)
-	tw.tween_property(_onboarding_root, "modulate:a", 1.0, 0.50) \
-		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	# Disabled to eliminate onboarding wall-of-text clutter in gameplay.
+	_onboarding_dismissed = true
+	return
 
 
 func _dismiss_onboarding() -> void:
@@ -1018,19 +978,16 @@ func _on_coins_changed(total: int) -> void:
 
 
 func _on_lore_updated(discovered_count: int, total_count: int) -> void:
-	var show_lore: bool = discovered_count > 0
 	if is_instance_valid(_lore_sep):
-		_lore_sep.visible = show_lore
+		_lore_sep.visible = false
 	if is_instance_valid(_lore_group):
-		_lore_group.visible = show_lore
+		_lore_group.visible = false
 	if is_instance_valid(_lore_label):
 		_lore_label.text = "%d/%d" % [discovered_count, total_count]
-	if _last_lore_count >= 0 and discovered_count > _last_lore_count and is_instance_valid(_counter_box):
-		_animate_pop(_counter_box, 1.10, 0.24)
 	_last_lore_count = discovered_count
 
 
-func _on_combo_changed(combo: int, multiplier: float) -> void:
+func _on_combo_changed(combo: int, _multiplier: float) -> void:
 	if not is_instance_valid(_combo_box):
 		return
 	if combo < 2:
@@ -1048,11 +1005,12 @@ func _on_combo_changed(combo: int, multiplier: float) -> void:
 	_combo_box.modulate.a = 1.0
 
 	var tier_color: Color = _get_combo_color(combo)
-	_combo_label.text = "×%d" % combo
+	_combo_label.text = "x%d" % combo
 	_combo_label.add_theme_color_override("font_color", tier_color)
-	_combo_mult_label.text = "%.1f×" % multiplier
-	if _combo_timer_fill != null:
-		_combo_timer_fill.bg_color = tier_color
+	if is_instance_valid(_combo_mult_label):
+		_combo_mult_label.visible = false
+	if is_instance_valid(_combo_timer_bar):
+		_combo_timer_bar.visible = false
 
 	var pop_scale: float = clampf(1.09 + float(mini(combo, 10)) * 0.014, 1.09, 1.24)
 	_animate_pop(_combo_box, pop_scale, 0.22)
@@ -1128,18 +1086,9 @@ func _update_boss_pulsing() -> void:
 
 # --- CEREMONIAL BANNER QUEUE ---
 
-func _on_toast_requested(title: String, subtitle: String, accent: Color) -> void:
-	if title == "" and subtitle == "":
-		return
-	if _banner_queue.size() >= 3:
-		_banner_queue.pop_front()
-	_banner_queue.append({
-		"title": title,
-		"subtitle": subtitle,
-		"accent": accent,
-	})
-	if not _banner_active:
-		_show_next_banner()
+func _on_toast_requested(_title: String, _subtitle: String, _accent: Color) -> void:
+	# Disabled to keep gameplay HUD clean and free of noisy text banners.
+	return
 
 
 func _show_next_banner() -> void:

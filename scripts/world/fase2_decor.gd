@@ -60,6 +60,18 @@ class RuinsAtmosphereRuntime extends Node:
 		_sync_accessibility()
 		call_deferred("_snap_grounded_deferred")
 
+	func _snap_to_floor(space_state: PhysicsDirectSpaceState2D, world_pos: Vector2) -> Variant:
+		var origin: Vector2 = world_pos + Vector2(0.0, -48.0)
+		var target: Vector2 = world_pos + Vector2(0.0, 180.0)
+		var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		var hit: Dictionary = space_state.intersect_ray(query)
+		if hit.is_empty():
+			return null
+		var hit_pos: Vector2 = hit["position"] as Vector2
+		return Vector2(world_pos.x, hit_pos.y)
+
 	func _snap_grounded_deferred() -> void:
 		if _snapped:
 			return
@@ -82,17 +94,13 @@ class RuinsAtmosphereRuntime extends Node:
 			if not is_instance_valid(node):
 				continue
 			var y_offset: float = float(entry.get("y_offset", 0.0))
-			var search_up: float = float(entry.get("search_up", 48.0))
-			var search_down: float = float(entry.get("search_down", 120.0))
-			var origin := Vector2(node.global_position.x, node.global_position.y - search_up)
-			var target := Vector2(node.global_position.x, node.global_position.y + search_down)
-			var query := PhysicsRayQueryParameters2D.create(origin, target, 1)
-			query.collide_with_areas = false
-			query.collide_with_bodies = true
-			var hit: Dictionary = space_state.intersect_ray(query)
-			if not hit.is_empty():
-				var hit_pos: Vector2 = hit["position"] as Vector2
-				node.global_position.y = hit_pos.y + y_offset
+			var free_if_ungrounded: bool = bool(entry.get("free_if_ungrounded", true))
+			var snapped: Variant = _snap_to_floor(space_state, node.global_position)
+			if snapped is Vector2:
+				var snapped_pos: Vector2 = snapped as Vector2
+				node.global_position.y = snapped_pos.y + y_offset
+			elif free_if_ungrounded:
+				node.queue_free()
 
 	func _process(delta: float) -> void:
 		_time += delta
@@ -177,7 +185,7 @@ static func decorate(level: Node2D) -> void:
 	# 1. Floor-to-ceiling continuous columns in Act 3 — Salão dos Guardiões (2 clean framing pillars)
 	if dc_tex != null:
 		for px: float in [3424.0, 4048.0]:
-			_add_continuous_column(root, dc_tex, DC_SLENDER_PILLAR, px, 384.0, 32.0, 1.85, pillar_tint)
+			_add_continuous_column(root, runtime, dc_tex, DC_SLENDER_PILLAR, px, 384.0, 32.0, 1.85, pillar_tint)
 
 		# 2. Spaced monumental landmarks (high negative space, zero clutter behind combat)
 		var castle_props: Array[Dictionary] = [
@@ -220,7 +228,7 @@ static func decorate(level: Node2D) -> void:
 			COLOR_ONBOARDING_IVORY
 		)
 
-	# 3. Arcane Violet Ruin Braziers + Warm Gold Checkpoint Braziers
+	# 3. Arcane Violet Ruin Braziers + Warm Gold Checkpoint Braziers + Moonlight Shafts
 	var arcane_braziers: Array[Vector2] = [
 		Vector2(160, 480),
 		Vector2(512, 480),
@@ -240,6 +248,15 @@ static func decorate(level: Node2D) -> void:
 	for j: int in range(2):
 		var cpos: Vector2 = Vector2(1520, 448) if j == 0 else Vector2(3152, 384)
 		_add_torch(root, runtime, vp_tex, cpos, checkpoint_flame, checkpoint_light, 1.20, 3.1, float(j) * 2.11)
+
+	var ruins_moonbeam := Color(0.72, 0.68, 1.0, 1.0)
+	for mb: Dictionary in [
+		{"pos": Vector2(380, 320), "energy": 0.52, "scale": Vector2(1.7, 3.4), "rot": 0.18},
+		{"pos": Vector2(2576, 175), "energy": 0.48, "scale": Vector2(1.7, 3.4), "rot": 0.18},
+		{"pos": Vector2(3744, 115), "energy": 0.56, "scale": Vector2(1.9, 3.6), "rot": 0.16},
+		{"pos": Vector2(5824, 200), "energy": 0.58, "scale": Vector2(2.0, 3.8), "rot": 0.16},
+	]:
+		_add_moonbeam_light(root, mb["pos"] as Vector2, ruins_moonbeam, float(mb["energy"]), mb["scale"] as Vector2, float(mb["rot"]))
 
 	# 4. Lunar Fragment Glow Halos
 	_attach_coin_halos(level)
@@ -306,6 +323,7 @@ static func _get_radial_light_texture(context_node: Node, size: int = 128) -> Te
 
 static func _add_continuous_column(
 	root: Node2D,
+	runtime: RuinsAtmosphereRuntime,
 	tex: Texture2D,
 	region: Rect2,
 	x_pos: float,
@@ -317,9 +335,16 @@ static func _add_continuous_column(
 	var seg_h: float = region.size.y * col_scale
 	if seg_h <= 1.0:
 		return
-	var current_y: float = floor_y
+	var holder := Node2D.new()
+	holder.name = "GroundedColumn"
+	holder.position = Vector2(x_pos, floor_y)
+	holder.z_index = -1
+	root.add_child(holder)
+
+	var local_y: float = 0.0
+	var max_height: float = maxf(seg_h, floor_y - ceiling_y)
 	var guard: int = 0
-	while current_y > ceiling_y and guard < 16:
+	while -local_y < max_height and guard < 16:
 		guard += 1
 		var spr := Sprite2D.new()
 		spr.texture = tex
@@ -327,12 +352,40 @@ static func _add_continuous_column(
 		spr.region_rect = region
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.offset = Vector2(0.0, -region.size.y * 0.5)
-		spr.position = Vector2(x_pos, current_y)
+		spr.position = Vector2(0.0, local_y)
 		spr.scale = Vector2(col_scale, col_scale)
 		spr.modulate = tint
-		spr.z_index = -1
-		root.add_child(spr)
-		current_y -= seg_h - 4.0
+		holder.add_child(spr)
+		local_y -= seg_h - 4.0
+
+	runtime.grounded_entries.append({
+		"node": holder,
+		"y_offset": 1.0,
+		"free_if_ungrounded": true,
+	})
+
+
+static func _add_moonbeam_light(
+	root: Node2D,
+	pos: Vector2,
+	beam_color: Color,
+	beam_energy: float,
+	beam_scale: Vector2,
+	beam_rotation: float = 0.18
+) -> PointLight2D:
+	var beam := PointLight2D.new()
+	beam.name = "MoonbeamLight"
+	beam.position = pos
+	beam.rotation = beam_rotation
+	beam.scale = beam_scale
+	beam.texture = _get_radial_light_texture(root, 128)
+	beam.color = beam_color
+	beam.energy = beam_energy
+	beam.range_z_min = -4
+	beam.range_z_max = 6
+	beam.shadow_enabled = false
+	root.add_child(beam)
+	return beam
 
 
 static func _add_atlas_prop(
@@ -357,9 +410,8 @@ static func _add_atlas_prop(
 	root.add_child(spr)
 	runtime.grounded_entries.append({
 		"node": spr,
-		"y_offset": 2.0,
-		"search_up": 48.0,
-		"search_down": 120.0,
+		"y_offset": 1.0,
+		"free_if_ungrounded": true,
 	})
 	return spr
 
@@ -488,8 +540,7 @@ static func _add_lore_shrine(
 	runtime.grounded_entries.append({
 		"node": shrine,
 		"y_offset": 0.0,
-		"search_up": 48.0,
-		"search_down": 120.0,
+		"free_if_ungrounded": false,
 	})
 
 
