@@ -41,6 +41,7 @@ func _ready() -> void:
 	layer = 60
 	get_tree().paused = true
 	GameState.is_in_gameplay = false
+	GameState.mark_run_completed()
 	root_control.theme = UnveilTheme.build_theme()
 
 	_build_ceremonial_wrapper()

@@ -2058,6 +2058,18 @@ shader = ExtResource("25_b0iat")
 [node name="Game" type="Node2D" unique_id=1006839918]
 script = ExtResource("1_ninsh")
 
+[node name="BackdropFailsafe" type="CanvasLayer" parent="." unique_id=1905510101]
+layer = -100
+
+[node name="ColorRect" type="ColorRect" parent="BackdropFailsafe" unique_id=1905510102]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.039215688, 0.050980393, 0.09411765, 1)
+
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1727302961]
 environment = SubResource("Environment_kvuet")
 
@@ -2156,7 +2168,7 @@ scale = Vector2(1.75, 1.75)
 sprite_frames = SubResource("SpriteFrames_p3ank")
 animation = &"fly"
 autoplay = "fly"
-frame_progress = 0.616926
+frame_progress = 0.15
 
 [node name="AnimatedSprite2D2" type="AnimatedSprite2D" parent="ParallaxBackground/Parallax2DBackground5" unique_id=1750307601]
 position = Vector2(326.00003, 207.00002)
@@ -2164,7 +2176,7 @@ scale = Vector2(1.75, 1.75)
 sprite_frames = SubResource("SpriteFrames_p3ank")
 animation = &"fly"
 autoplay = "fly"
-frame_progress = 0.616926
+frame_progress = 0.52
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="ParallaxBackground/Parallax2DBackground5" unique_id=1570800982]
 position = Vector2(280, 225)
@@ -2172,7 +2184,7 @@ scale = Vector2(1.75, 1.75)
 sprite_frames = SubResource("SpriteFrames_p3ank")
 animation = &"fly"
 autoplay = "fly"
-frame_progress = 0.616926
+frame_progress = 0.84
 
 [node name="Background Elements" type="Node2D" parent="." unique_id=532699057]
 
@@ -2420,6 +2432,9 @@ position = Vector2(4071, 243)
 [node name="Checkpoint3" parent="Checkpoints" unique_id=408573744 instance=ExtResource("21_qvha5")]
 position = Vector2(8592, 157)
 
+[node name="Checkpoint4" parent="Checkpoints" unique_id=1905540104 instance=ExtResource("21_qvha5")]
+position = Vector2(10480, 243)
+
 [node name="Pos-Processamento" type="Node2D" parent="." unique_id=2073975394]
 metadata/_edit_lock_ = true
 
@@ -2433,201 +2448,6 @@ texture = ExtResource("22_52x0l")
 visibility_rect = Rect2(-2900, -350, 7000, 600)
 process_material = SubResource("ParticleProcessMaterial_trtic")
 script = ExtResource("23_g0ron")
-
-[node name="Nevoa" type="Node2D" parent="Pos-Processamento" unique_id=453357350]
-position = Vector2(778.21893, 422.00003)
-rotation = -3.1415925
-scale = Vector2(3.180622, 1.246243)
-
-[node name="Sprite2D" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=721865245]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(114.18877, 91.47498)
-scale = Vector2(0.49035564, 0.7849639)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D3" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=80682960]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-106.8403, 109.12806)
-scale = Vector2(0.7888413, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D4" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=327634980]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-350.25943, 174.92587)
-scale = Vector2(0.43840826, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D6" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=89128952]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-654.07697, 101.90645)
-scale = Vector2(0.9244222, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D7" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=604473400]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-863.57385, 159.6638)
-rotation = -0.4223697
-scale = Vector2(0.4122868, 0.61616826)
-skew = 0.34208453
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D8" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=1906022096]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-1013.7671, 211.03453)
-scale = Vector2(0.46111745, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D10" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=68772600]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-1121.7241, 197.39357)
-rotation = 0.52883476
-scale = Vector2(0.32368633, 0.6161682)
-skew = -0.3700098
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D9" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=991020197]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-1127.698, 177.33347)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D12" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=1525150660]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-1893.5859, 51.355118)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D13" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=1953407163]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-1887.2979, 301.70758)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D11" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=1661507369]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-1609.9935, 219.05904)
-rotation = -0.4223697
-scale = Vector2(0.4122868, 0.61616826)
-skew = 0.34208453
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D14" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=381572251]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-2578.9863, 200.60385)
-rotation = -0.4223697
-scale = Vector2(0.4122868, 0.61616826)
-skew = 0.34208453
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D15" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=133191078]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-2157.9995, 294.48596)
-rotation = -0.4223697
-scale = Vector2(0.4122868, 0.61616826)
-skew = 0.34208453
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D16" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=253742690]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-3158.1184, 78.63756)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D17" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=1646883518]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-3129.5078, 259.98267)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D18" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=1857003834]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-3592.3103, 70.613625)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D19" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=920222223]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-3810.1921, 186.16101)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
-
-[node name="Sprite2D20" type="Sprite2D" parent="Pos-Processamento/Nevoa" unique_id=1896334933]
-z_index = 1
-texture_filter = 2
-texture_repeat = 3
-material = SubResource("ShaderMaterial_ca42v")
-position = Vector2(-3944.4424, 172.52007)
-scale = Vector2(0.3577304, 0.61616826)
-texture = SubResource("NoiseTexture2D_rysoc")
-metadata/_edit_lock_ = true
 
 [node name="Parallax2DForeground" type="Parallax2D" parent="." unique_id=753435502]
 light_mask = 2

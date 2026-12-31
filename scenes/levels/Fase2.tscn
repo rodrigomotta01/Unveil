@@ -590,10 +590,13 @@ position = Vector2(1568, 400)
 [node name="Checkpoint2" parent="Checkpoints" unique_id=1402319803 instance=ExtResource("16_chkpt")]
 position = Vector2(3200, 336)
 
+[node name="Checkpoint3" parent="Checkpoints" unique_id=1905540203 instance=ExtResource("16_chkpt")]
+position = Vector2(4720, 336)
+
 [node name="Coin" type="Node2D" parent="." unique_id=1519491002]
 
 [node name="Coin1" parent="Coin" unique_id=727390543 instance=ExtResource("13_coin")]
-position = Vector2(448, 376)
+position = Vector2(488, 376)
 
 [node name="Coin2" parent="Coin" unique_id=117695571 instance=ExtResource("13_coin")]
 position = Vector2(864, 412)
@@ -611,19 +614,19 @@ position = Vector2(2160, 352)
 position = Vector2(2288, 320)
 
 [node name="Coin7" parent="Coin" unique_id=326505554 instance=ExtResource("13_coin")]
-position = Vector2(2576, 280)
+position = Vector2(2616, 280)
 
 [node name="Coin8" parent="Coin" unique_id=1740724357 instance=ExtResource("13_coin")]
 position = Vector2(2904, 320)
 
 [node name="Coin9" parent="Coin" unique_id=1517682562 instance=ExtResource("13_coin")]
-position = Vector2(3744, 212)
+position = Vector2(3840, 212)
 
 [node name="Coin10" parent="Coin" unique_id=1905540010 instance=ExtResource("13_coin")]
 position = Vector2(3952, 280)
 
 [node name="Coin11" parent="Coin" unique_id=1905540011 instance=ExtResource("13_coin")]
-position = Vector2(4336, 340)
+position = Vector2(4376, 340)
 
 [node name="Coin12" parent="Coin" unique_id=1905540012 instance=ExtResource("13_coin")]
 position = Vector2(4512, 320)
@@ -702,7 +705,7 @@ position = Vector2(1056, 320)
 position = Vector2(2560, 240)
 
 [node name="Bat3" parent="Enemies" unique_id=1905510003 instance=ExtResource("11_bat")]
-position = Vector2(3760, 200)
+position = Vector2(3560, 210)
 
 [node name="Bat4" parent="Enemies" unique_id=1905510004 instance=ExtResource("11_bat")]
 position = Vector2(5150, 210)

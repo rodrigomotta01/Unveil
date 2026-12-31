@@ -10,17 +10,12 @@ extends CanvasLayer
 const FONT_PIRATA_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
 const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 
-const TEX_PORTRAIT_FRAME_PATH: String = "res://assets/sprites/ui/gothic/hud_ornate_portrait.png"
-const TEX_HP_FRAME_PATH: String = "res://assets/sprites/ui/gothic/hud_bar_hp_frame.png"
 const TEX_LANTERN_FRAME_PATH: String = "res://assets/sprites/ui/gothic/hud_bar_lantern_frame.png"
-const TEX_GEM_FULL_PATH: String = "res://assets/sprites/ui/gothic/hud_gem_full.png"
-const TEX_GEM_EMPTY_PATH: String = "res://assets/sprites/ui/gothic/hud_gem_empty.png"
 const TEX_BOSS_FRAME_PATH: String = "res://assets/sprites/ui/gothic/boss_bar_ornate_frame.png"
 const TEX_PANEL_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/panel_dark_filigree.png"
 const TEX_ICON_LANTERN_PATH: String = "res://assets/sprites/ui/gothic/icon_lantern.png"
 const TEX_ICON_LORE_PATH: String = "res://assets/sprites/ui/gothic/icon_lore.png"
 const TEX_COIN_PATH: String = "res://assets/sprites/environment/coin-lua.png"
-const TEX_LIFEBAR_SHEET_PATH: String = "res://assets/sprites/ui/lifebar-Sheet.png"
 
 const COLOR_GOLD := Color("#F2D27A")
 const COLOR_GOLD_RULE := Color("#C9A24B")
@@ -35,9 +30,8 @@ const COLOR_VEIL_AZURE := Color("#7FA8D9")
 const COLOR_SHADOW := Color(0.02, 0.015, 0.03, 0.92)
 
 const ONBOARDING_DURATION: float = 7.5
-const BANNER_DISPLAY_SECONDS: float = 2.9
 
-# Existing lifebar scene nodes (preserved for player.gd group compatibility, hidden visually)
+# Existing lifebar scene nodes (preserved for original gilded lifebar & skull hearts)
 @onready var _legacy_hbox: Control = get_node_or_null("HBoxContainer") as Control
 @onready var _lifebar_sprite: AnimatedSprite2D = get_node_or_null("HBoxContainer/Lifebar") as AnimatedSprite2D
 @onready var _hearts_root: Node2D = get_node_or_null("Hearts") as Node2D
@@ -45,19 +39,12 @@ const BANNER_DISPLAY_SECONDS: float = 2.9
 # Loaded assets
 var _font_pirata: Font = null
 var _font_pixel: Font = null
-var _tex_gem_full: Texture2D = null
-var _tex_gem_empty: Texture2D = null
 
 # Clean un-offset CanvasLayer for responsive Control anchoring
 var _hud_layer: CanvasLayer = null
 var _hud_root: Control = null
 
-# Top-left ornate vital cluster (NO dash bar)
-var _portrait_rect: TextureRect = null
-var _hp_trail_bar: ProgressBar = null
-var _hp_bar: ProgressBar = null
-var _hp_trail_tween: Tween = null
-var _gem_nodes: Array[TextureRect] = []
+# Top-left Lantern energy bar (tucked below original gilded lifebar & skulls)
 var _battery_bar: ProgressBar = null
 var _battery_fill_sb: StyleBoxFlat = null
 var _battery_extinct_label: Label = null
@@ -74,14 +61,6 @@ var _combo_label: Label = null
 var _combo_mult_label: Label = null
 var _combo_timer_bar: ProgressBar = null
 var _combo_timer_fill: StyleBoxFlat = null
-
-# Top-center ceremonial area/toast banner
-var _banner_holder: Control = null
-var _banner_title: Label = null
-var _banner_subtitle: Label = null
-var _banner_tween: Tween = null
-var _banner_queue: Array[Dictionary] = []
-var _banner_active: bool = false
 
 # Bottom-center ornate Boss Health Bar
 var _boss_container: VBoxContainer = null
@@ -120,7 +99,6 @@ func _ready() -> void:
 	_build_overlay_layer()
 	_build_top_left_vitals()
 	_build_top_right_status()
-	_build_ceremonial_banner()
 	_build_boss_hud()
 	_build_onboarding_ribbon()
 
@@ -137,7 +115,6 @@ func _process(delta: float) -> void:
 	_pulse_time += delta
 	var tree_paused: bool = get_tree().paused
 
-	_update_portrait_visuals()
 	_update_battery_visuals()
 	_update_combo_timer_visuals()
 	_update_boss_pulsing()
@@ -160,8 +137,6 @@ func _input(event: InputEvent) -> void:
 func _load_assets() -> void:
 	_font_pirata = load(FONT_PIRATA_PATH) as Font
 	_font_pixel = load(FONT_PIXEL_PATH) as Font
-	_tex_gem_full = load(TEX_GEM_FULL_PATH) as Texture2D
-	_tex_gem_empty = load(TEX_GEM_EMPTY_PATH) as Texture2D
 
 
 func _hide_legacy_nodes() -> void:
@@ -278,88 +253,7 @@ func _build_top_left_vitals() -> void:
 	cluster.offset_bottom = 108.0
 	_hud_root.add_child(cluster)
 
-	# 1. Right of portrait, top row: Ornate Health Bar (hidden — using original gilded lifebar)
-	var hp_holder := Control.new()
-	hp_holder.name = "HealthBarHolder"
-	hp_holder.visible = false
-	hp_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_holder.position = Vector2(66.0, 12.0)
-	hp_holder.size = Vector2(192.0, 20.0)
-	cluster.add_child(hp_holder)
-
-	var hp_frame_tex: Texture2D = load(TEX_HP_FRAME_PATH) as Texture2D
-	var hp_frame := TextureRect.new()
-	hp_frame.name = "HealthBarFrame"
-	hp_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_frame.texture = hp_frame_tex
-	hp_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	hp_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hp_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hp_frame.stretch_mode = TextureRect.STRETCH_SCALE
-	hp_holder.add_child(hp_frame)
-
-	# Inner HP cavity (exact pixel bounds inside hud_bar_hp_frame.png: x=4..177, y=4..15)
-	var hp_cavity := Control.new()
-	hp_cavity.name = "HealthBarCavity"
-	hp_cavity.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_cavity.position = Vector2(4.0, 4.0)
-	hp_cavity.size = Vector2(174.0, 12.0)
-	hp_holder.add_child(hp_cavity)
-
-	var trail_sb := StyleBoxFlat.new()
-	trail_sb.bg_color = COLOR_TRAIL
-
-	_hp_trail_bar = ProgressBar.new()
-	_hp_trail_bar.name = "HealthTrailBar"
-	_hp_trail_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hp_trail_bar.show_percentage = false
-	_hp_trail_bar.max_value = 3.0
-	_hp_trail_bar.value = 3.0
-	_hp_trail_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_hp_trail_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
-	_hp_trail_bar.add_theme_stylebox_override("fill", trail_sb)
-	hp_cavity.add_child(_hp_trail_bar)
-
-	var hp_fill_sb := StyleBoxFlat.new()
-	hp_fill_sb.bg_color = COLOR_CRIMSON
-	hp_fill_sb.border_width_top = 2
-	hp_fill_sb.border_color = COLOR_CRIMSON_BRIGHT
-
-	_hp_bar = ProgressBar.new()
-	_hp_bar.name = "HealthFillBar"
-	_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hp_bar.show_percentage = false
-	_hp_bar.max_value = 3.0
-	_hp_bar.value = 3.0
-	_hp_bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_hp_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
-	_hp_bar.add_theme_stylebox_override("fill", hp_fill_sb)
-	hp_cavity.add_child(_hp_bar)
-
-	# 2. Right of portrait, middle-left: Hanging Ruby Gems (hidden — using original skull hearts)
-	var gems_row := HBoxContainer.new()
-	gems_row.name = "RubyGemsRow"
-	gems_row.visible = false
-	gems_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gems_row.position = Vector2(74.0, 32.0)
-	gems_row.add_theme_constant_override("separation", 3)
-	cluster.add_child(gems_row)
-
-	_gem_nodes.clear()
-	for idx: int in range(5):
-		var gem := TextureRect.new()
-		gem.name = "RubyGem_%d" % (idx + 1)
-		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		gem.texture = _tex_gem_full
-		gem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		gem.custom_minimum_size = Vector2(18.0, 22.0)
-		gem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		gem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		gem.visible = idx < 3
-		gems_row.add_child(gem)
-		_gem_nodes.append(gem)
-
-	# 3. Right of original gilded portrait, below skull sockets: Lantern Energy Bar
+	# Right of original gilded portrait, below skull sockets: Lantern Energy Bar
 	var base_off: Vector2 = self.offset
 	var lantern_row := HBoxContainer.new()
 	lantern_row.name = "LanternRow"
@@ -421,53 +315,6 @@ func _build_top_left_vitals() -> void:
 	_battery_extinct_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_style_label(_battery_extinct_label, _font_pixel, 11, COLOR_CRIMSON_BRIGHT, 1, 2)
 	lantern_row.add_child(_battery_extinct_label)
-
-	# 4. Left: Circular Portrait Medallion (hidden — using original gilded lifebar portrait)
-	var portrait_holder := Control.new()
-	portrait_holder.name = "PortraitMedallion"
-	portrait_holder.visible = false
-	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_holder.position = Vector2(0.0, 0.0)
-	portrait_holder.size = Vector2(72.0, 72.0)
-	cluster.add_child(portrait_holder)
-
-	# Circular clip container for protagonist face inside the golden ring
-	var portrait_clip := Panel.new()
-	portrait_clip.name = "PortraitClip"
-	portrait_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_clip.position = Vector2(10.0, 10.0)
-	portrait_clip.size = Vector2(52.0, 52.0)
-	portrait_clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	var clip_sb := StyleBoxFlat.new()
-	clip_sb.bg_color = Color(0.07, 0.055, 0.09, 1.0)
-	clip_sb.set_corner_radius_all(26)
-	portrait_clip.add_theme_stylebox_override("panel", clip_sb)
-	portrait_holder.add_child(portrait_clip)
-
-	var sheet_tex: Texture2D = load(TEX_LIFEBAR_SHEET_PATH) as Texture2D
-	_portrait_rect = TextureRect.new()
-	_portrait_rect.name = "ProtagonistPortrait"
-	_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if sheet_tex != null:
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet_tex
-		atlas.region = Rect2(20.0, 21.0, 64.0, 64.0)
-		_portrait_rect.texture = atlas
-	_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_portrait_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait_clip.add_child(_portrait_rect)
-
-	var portrait_ring := TextureRect.new()
-	portrait_ring.name = "PortraitOrnateRing"
-	portrait_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_ring.texture = load(TEX_PORTRAIT_FRAME_PATH) as Texture2D
-	portrait_ring.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	portrait_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	portrait_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait_ring.stretch_mode = TextureRect.STRETCH_SCALE
-	portrait_holder.add_child(portrait_ring)
 
 
 # --- TOP-RIGHT: LEVEL NAME, FILIGREE COUNTER BOX & COMBO ---
@@ -634,82 +481,6 @@ func _build_top_right_status() -> void:
 	_combo_timer_fill.bg_color = COLOR_GOLD
 	_combo_timer_bar.add_theme_stylebox_override("fill", _combo_timer_fill)
 	_combo_box.add_child(_combo_timer_bar)
-
-
-# --- TOP-CENTER: GOLD-RULED DARK STRIP AREA BANNER ---
-
-func _build_ceremonial_banner() -> void:
-	_banner_holder = Control.new()
-	_banner_holder.name = "CeremonialBanner"
-	_banner_holder.visible = false
-	_banner_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner_holder.anchor_left = 0.5
-	_banner_holder.anchor_right = 0.5
-	_banner_holder.anchor_top = 0.0
-	_banner_holder.anchor_bottom = 0.0
-	_banner_holder.offset_left = -280.0
-	_banner_holder.offset_right = 280.0
-	_banner_holder.offset_top = 26.0
-	_banner_holder.offset_bottom = 104.0
-	_hud_root.add_child(_banner_holder)
-
-	var strip_bg := Panel.new()
-	strip_bg.name = "BannerStripBg"
-	strip_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var strip_sb := StyleBoxFlat.new()
-	strip_sb.bg_color = Color(0.06, 0.05, 0.08, 0.88)
-	strip_sb.border_width_top = 1
-	strip_sb.border_width_bottom = 1
-	strip_sb.border_color = COLOR_GOLD_RULE
-	strip_bg.add_theme_stylebox_override("panel", strip_sb)
-	_banner_holder.add_child(strip_bg)
-
-	# Subtle secondary inset rule inside the strip
-	var inner_top := ColorRect.new()
-	inner_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner_top.anchor_left = 0.08
-	inner_top.anchor_right = 0.92
-	inner_top.anchor_top = 0.0
-	inner_top.anchor_bottom = 0.0
-	inner_top.offset_top = 4.0
-	inner_top.offset_bottom = 5.0
-	inner_top.color = Color(COLOR_GOLD_RULE.r, COLOR_GOLD_RULE.g, COLOR_GOLD_RULE.b, 0.35)
-	_banner_holder.add_child(inner_top)
-
-	var inner_bot := ColorRect.new()
-	inner_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner_bot.anchor_left = 0.08
-	inner_bot.anchor_right = 0.92
-	inner_bot.anchor_top = 1.0
-	inner_bot.anchor_bottom = 1.0
-	inner_bot.offset_top = -5.0
-	inner_bot.offset_bottom = -4.0
-	inner_bot.color = Color(COLOR_GOLD_RULE.r, COLOR_GOLD_RULE.g, COLOR_GOLD_RULE.b, 0.35)
-	_banner_holder.add_child(inner_bot)
-
-	var content := VBoxContainer.new()
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_theme_constant_override("separation", 2)
-	_banner_holder.add_child(content)
-
-	_banner_title = Label.new()
-	_banner_title.name = "BannerTitle"
-	_banner_title.text = ""
-	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_title.clip_text = true
-	_style_label(_banner_title, _font_pirata, 25, COLOR_GOLD, 2, 2)
-	content.add_child(_banner_title)
-
-	_banner_subtitle = Label.new()
-	_banner_subtitle.name = "BannerSubtitle"
-	_banner_subtitle.text = ""
-	_banner_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_subtitle.clip_text = true
-	_style_label(_banner_subtitle, _font_pixel, 13, COLOR_IVORY, 1, 1)
-	content.add_child(_banner_subtitle)
 
 
 # --- BOTTOM-CENTER: ORNATE BOSS HEALTH BAR ---
@@ -891,43 +662,12 @@ func _dismiss_onboarding() -> void:
 	)
 
 
-# --- HEALTH BAR + HANGING RUBY GEMS SYNC ---
+# --- ORIGINAL GILDED LIFEBAR SYNC ---
 
-func _sync_health_visuals(health: int, max_health: int, animate_damage: bool) -> void:
+func _sync_health_visuals(health: int, max_health: int, _animate_damage: bool) -> void:
 	var clamped_max: int = clampi(max_health, 1, 5)
 	var clamped_hp: int = clampi(health, 0, clamped_max)
 
-	# 1. Update crimson HP bar + delayed golden damage trail
-	if is_instance_valid(_hp_bar):
-		_hp_bar.max_value = float(clamped_max)
-		_hp_bar.value = float(clamped_hp)
-
-	if is_instance_valid(_hp_trail_bar):
-		_hp_trail_bar.max_value = float(clamped_max)
-		if _hp_trail_tween != null and _hp_trail_tween.is_running():
-			_hp_trail_tween.kill()
-		if float(clamped_hp) >= _hp_trail_bar.value or not animate_damage:
-			_hp_trail_bar.value = float(clamped_hp)
-		else:
-			_hp_trail_tween = create_tween()
-			_hp_trail_tween.tween_interval(0.18)
-			_hp_trail_tween.tween_property(_hp_trail_bar, "value", float(clamped_hp), 0.52) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-	# 2. Update hanging ruby gems (3 to 5 dynamically)
-	for idx: int in range(_gem_nodes.size()):
-		var gem: TextureRect = _gem_nodes[idx]
-		if not is_instance_valid(gem):
-			continue
-		gem.visible = idx < clamped_max
-		if not gem.visible:
-			continue
-		var is_full: bool = idx < clamped_hp
-		gem.texture = _tex_gem_full if is_full else _tex_gem_empty
-		if animate_damage and idx == clamped_hp:
-			_animate_pop(gem, 1.24, 0.24)
-
-	# 3. Keep hidden legacy nodes synchronized so player.gd never errors
 	if is_instance_valid(_lifebar_sprite):
 		var ratio_lost: float = float(clamped_max - clamped_hp) / float(maxi(1, clamped_max))
 		_lifebar_sprite.frame = clampi(int(round(ratio_lost * 3.0)), 0, 3)
@@ -1026,19 +766,6 @@ func _get_combo_color(combo: int) -> Color:
 
 # --- PER-FRAME VISUAL UPDATES ---
 
-func _update_portrait_visuals() -> void:
-	if not is_instance_valid(_portrait_rect):
-		return
-	if _current_health <= 0:
-		_portrait_rect.modulate = Color(0.32, 0.26, 0.30, 0.85)
-	elif _current_health == 1:
-		var pulse_speed: float = 2.2 if GameState.reduced_flashes else 4.8
-		var t: float = 0.5 + 0.5 * sin(_pulse_time * pulse_speed)
-		_portrait_rect.modulate = Color(1.0, lerpf(0.68, 0.92, t), lerpf(0.68, 0.92, t), 1.0)
-	else:
-		_portrait_rect.modulate = Color.WHITE
-
-
 func _update_battery_visuals() -> void:
 	if not is_instance_valid(_battery_bar) or not is_instance_valid(_battery_extinct_label):
 		return
@@ -1089,57 +816,6 @@ func _update_boss_pulsing() -> void:
 func _on_toast_requested(_title: String, _subtitle: String, _accent: Color) -> void:
 	# Disabled to keep gameplay HUD clean and free of noisy text banners.
 	return
-
-
-func _show_next_banner() -> void:
-	if _banner_queue.is_empty():
-		_banner_active = false
-		return
-	if not is_instance_valid(_banner_holder):
-		_banner_queue.clear()
-		_banner_active = false
-		return
-
-	_banner_active = true
-	var item: Dictionary = _banner_queue.pop_front() as Dictionary
-	var raw_title: String = String(item.get("title", "")).strip_edges()
-	var sub_text: String = String(item.get("subtitle", "")).strip_edges()
-	var raw_accent: Color = item.get("accent", COLOR_GOLD) as Color
-	# Harmonize toward warm ivory-gold while preserving crimson/emerald intent
-	var title_color: Color = raw_accent.lerp(COLOR_GOLD, 0.45)
-
-	_banner_title.text = raw_title.to_upper()
-	_banner_title.add_theme_font_size_override("font_size", 25 if raw_title.length() <= 24 else 21)
-	_banner_title.add_theme_color_override("font_color", title_color)
-
-	_banner_subtitle.text = sub_text
-	_banner_subtitle.visible = sub_text != ""
-
-	if _banner_tween != null and _banner_tween.is_running():
-		_banner_tween.kill()
-
-	_banner_holder.visible = true
-	_banner_holder.pivot_offset = _banner_holder.size * 0.5
-	_banner_holder.modulate.a = 0.0
-	var start_scale_x: float = 0.985 if GameState.reduced_flashes else 0.94
-	_banner_holder.scale = Vector2(start_scale_x, 1.0)
-
-	_banner_tween = create_tween()
-	_banner_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_banner_tween.set_parallel(true)
-	_banner_tween.tween_property(_banner_holder, "modulate:a", 1.0, 0.40) \
-		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	_banner_tween.tween_property(_banner_holder, "scale:x", 1.0, 0.46) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
-	_banner_tween.chain().tween_interval(BANNER_DISPLAY_SECONDS)
-	_banner_tween.chain().tween_property(_banner_holder, "modulate:a", 0.0, 0.50) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_banner_tween.chain().tween_callback(func() -> void:
-		if is_instance_valid(_banner_holder):
-			_banner_holder.visible = false
-		_show_next_banner()
-	)
 
 
 # --- BOSS HUD ---

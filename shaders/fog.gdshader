@@ -1,6 +1,6 @@
 // Volumetric 2D atmospheric fog shader (Book of Shaders fBM dual-layer drift).
 // Target pipeline: Godot 4.7 Mobile / Forward+ / Compatibility (canvas_item).
-// Performance: Pure analytic 2-layer 4-octave fBM (0 texture samples, branchless).
+// Performance: Pure analytic 2-layer 3-octave fBM (0 texture samples, branchless).
 shader_type canvas_item;
 
 group_uniforms FogAppearance;
@@ -33,12 +33,12 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-// 4-octave Fractional Brownian Motion (fixed unrolled loop, no texture lookups).
+// 3-octave Fractional Brownian Motion (fixed unrolled loop, no texture lookups).
 float fbm(vec2 p) {
 	float total = 0.0;
 	float amp = 0.5;
 	mat2 rot = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 3; i++) {
 		total += value_noise(p) * amp;
 		p = rot * p * 2.02 + vec2(13.7, 7.3);
 		amp *= 0.5;

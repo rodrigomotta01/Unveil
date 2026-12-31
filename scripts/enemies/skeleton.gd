@@ -73,6 +73,7 @@ var _stunned_by_light: bool = false
 var _state_timer: float = 0.0
 var _attack_cooldown_timer: float = 0.0
 var _knockback_timer: float = 0.0
+var _hurt_failsafe_timer: float = 0.0
 var _stagger_wobble: float = 0.0
 var _is_heavy_attack: bool = false
 var _attack_hit_dealt: bool = false
@@ -81,7 +82,8 @@ var _alerted_once: bool = false
 
 var _wall_ray_base_target_x: float = 61.0
 var _player_ray_base_target_x: float = 86.0
-var _cliff_ray_base_pos_x: float = 17.0
+var _body_center_x: float = -6.0
+var _cliff_ray_base_pos_x: float = 23.0
 var _hitbox_base_pos_x: float = 45.0
 var _sprite_base_rotation: float = 0.0
 
@@ -90,9 +92,11 @@ func _ready() -> void:
 	add_to_group("Enemies")
 	current_health = max_health
 
+	if has_node("CollisionShape2D"):
+		_body_center_x = $CollisionShape2D.position.x
 	_wall_ray_base_target_x = absf(wall_raycast.target_position.x)
 	_player_ray_base_target_x = absf(player_raycast.target_position.x)
-	_cliff_ray_base_pos_x = absf(cliff_raycast.position.x)
+	_cliff_ray_base_pos_x = absf(cliff_raycast.position.x - _body_center_x)
 	_hitbox_base_pos_x = absf(hitbox_espada_shape.position.x)
 	_sprite_base_rotation = anim_sprite.rotation
 
@@ -126,7 +130,7 @@ func _on_light_armor_lit_changed(is_lit: bool) -> void:
 	if is_dead:
 		return
 
-	_stunned_by_light = is_lit and (_light_armor != null and _light_armor.full_stun_under_light)
+	_stunned_by_light = _light_armor != null and _light_armor.is_fully_stunned()
 	if is_lit:
 		_acquire_player_ref()
 		if state == State.PATROL:
@@ -249,6 +253,7 @@ func _enter_state(new_state: State, duration: float = 0.0) -> void:
 			_play_anim("Hurt", 0.35)
 		State.HURT:
 			is_hurt = true
+			_hurt_failsafe_timer = 0.55
 			_play_anim("Hurt")
 		State.DEAD:
 			is_dead = true
@@ -379,6 +384,12 @@ func _process_hurt(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_FRICTION * delta)
 	else:
 		velocity.x = 0.0
+	_hurt_failsafe_timer -= delta
+	if _hurt_failsafe_timer <= 0.0:
+		if _is_player_valid():
+			_enter_state(State.CHASE)
+		else:
+			_enter_state(State.PATROL)
 
 
 func _alert_towards_player(force_turn: bool) -> void:
@@ -400,7 +411,7 @@ func _set_facing(new_dir: int) -> void:
 	anim_sprite.flip_h = direction < 0
 	wall_raycast.target_position.x = _wall_ray_base_target_x * float(direction)
 	player_raycast.target_position.x = _player_ray_base_target_x * float(direction)
-	cliff_raycast.position.x = _cliff_ray_base_pos_x * float(direction)
+	cliff_raycast.position.x = _body_center_x + _cliff_ray_base_pos_x * float(direction)
 	hitbox_espada_shape.position.x = _hitbox_base_pos_x * float(direction)
 	wall_raycast.force_raycast_update()
 	cliff_raycast.force_raycast_update()

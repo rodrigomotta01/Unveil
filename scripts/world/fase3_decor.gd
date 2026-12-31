@@ -38,6 +38,11 @@ static var _cached_torch_frames: SpriteFrames = null
 static var _cached_onboarding_font: Font = null
 
 
+static func clear_caches() -> void:
+	_cached_torch_frames = null
+	_cached_onboarding_font = null
+
+
 ## Lightweight runtime controller for torch flicker, proximity onboarding hints,
 ## camera-following sanctuary embers, low-health vignette pulse, and floor snapping.
 class SanctuaryAtmosphereRuntime extends Node:
@@ -276,7 +281,7 @@ static func decorate(level: Node2D) -> void:
 		{"pos": Vector2(568, 448), "energy": 1.10, "scale": 2.8},
 		# Act 2 — Nave do Santuário (3 braziers)
 		{"pos": Vector2(1408, 512), "energy": 1.12, "scale": 2.9},
-		{"pos": Vector2(1584, 352), "energy": 1.10, "scale": 2.7},
+		{"pos": Vector2(1496, 352), "energy": 1.10, "scale": 2.7},
 		{"pos": Vector2(1792, 512), "energy": 1.12, "scale": 2.9},
 		# Act 3 — Catedral do Guardião (4 spaced grand braziers on firm floor)
 		{"pos": Vector2(2528, 480), "energy": 1.25, "scale": 3.5},
@@ -344,7 +349,7 @@ static func decorate(level: Node2D) -> void:
 	_add_lore_shrine(
 		root,
 		runtime,
-		Vector2(1584, 352),
+		Vector2(1600, 288),
 		"lore_06_veil_heart",
 		"A Última Chama",
 		"Cada fragmento lunar reacende a alvorada. Além da capela aguarda o Guardião — erga sua lanterna e devolva o dia ao mundo."

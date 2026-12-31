@@ -78,7 +78,11 @@ func set_checkpoint(new_respawn_position: Vector2) -> void:
 	respawn_position = new_respawn_position
 	GameState.save_checkpoint(save_section, respawn_position)
 	if is_instance_valid(player) and player.has_method("reset_health"):
+		var prev_hp: int = int(player.get("health")) if "health" in player else 0
+		var max_hp: int = GameState.get_player_max_health()
 		player.reset_health()
+		if prev_hp < max_hp:
+			AudioManager.play_sfx("heal", -2.0)
 	GameState.emit_toast(
 		"Fogueira Acesa",
 		"Progresso salvo • [U] Altar de Melhorias",
@@ -113,16 +117,7 @@ func _on_player_died() -> void:
 		return
 
 	get_tree().paused = false
-
-	if not EffectsManager.is_transitioning():
-		await EffectsManager.fade_transition(func() -> void:
-			if is_instance_valid(self):
-				respawn_from_checkpoint()
-		, 0.28)
-		if not is_instance_valid(self):
-			return
-	else:
-		respawn_from_checkpoint()
+	respawn_from_checkpoint()
 
 	is_player_dying = false
 	_set_pause_menu_enabled(true)

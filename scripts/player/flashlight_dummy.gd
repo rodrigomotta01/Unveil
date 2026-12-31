@@ -41,13 +41,13 @@ static var _cone_texture_cache: Dictionary = {}
 		if is_instance_valid(_light) and not _is_low_battery_flickering():
 			_light.energy = light_energy
 
-@export_range(50.0, 2500.0, 10.0) var beam_length: float = 250.0:
+@export_range(50.0, 2500.0, 10.0) var beam_length: float = 320.0:
 	set(value):
 		beam_length = value
 		_update_beam_geometry()
 		_update_light_texture_scale()
 
-@export_range(1.0, 179.0, 1.0) var beam_angle_deg: float = 25.0:
+@export_range(1.0, 179.0, 1.0) var beam_angle_deg: float = 34.0:
 	set(value):
 		beam_angle_deg = value
 		_update_beam_geometry()
@@ -119,6 +119,13 @@ static var _tip_halo_texture: Texture2D = null
 static var _volumetric_cone_texture: Texture2D = null
 
 
+static func clear_caches() -> void:
+	_cone_texture_cache.clear()
+	_tip_star_texture = null
+	_tip_halo_texture = null
+	_volumetric_cone_texture = null
+
+
 func _ready() -> void:
 	_battery_max = GameState.get_lantern_battery_max()
 	battery = _battery_max
@@ -164,6 +171,12 @@ func set_fixed_direction(dir: Vector2) -> void:
 	_use_fixed_direction = true
 	_fixed_direction = dir.normalized()
 	global_rotation = _fixed_direction.angle()
+
+
+func set_aim_angle(angle_rad: float) -> void:
+	_use_fixed_direction = true
+	_fixed_direction = Vector2.from_angle(angle_rad)
+	global_rotation = angle_rad
 
 
 func clear_fixed_direction() -> void:

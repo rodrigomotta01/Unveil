@@ -69,6 +69,12 @@ func _ativar_arena(player_body: CharacterBody2D) -> void:
 	_arena_ativa = true
 
 	_alternar_paredes(true)
+	AudioManager.stop_ambience()
+	AudioManager.play_sfx("arena_seal", -1.0)
+	if EffectsManager.has_method("shake_camera"):
+		EffectsManager.call("shake_camera", 0.25, 0.2)
+	else:
+		EffectsManager.shake(0.25, 0.2)
 
 	_camera = _player.get_node_or_null("Camera2D") as Camera2D
 	if is_instance_valid(_camera):

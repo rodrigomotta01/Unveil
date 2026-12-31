@@ -52,6 +52,7 @@ var _root: Control = null
 var _content_box: VBoxContainer = null
 var _points_plate: PanelContainer = null
 var _points_label: Label = null
+var _forge_button: Button = null
 var _close_button: Button = null
 var _card_refs: Dictionary = {} # key -> Dictionary of card UI nodes
 var _card_tweens: Dictionary = {} # key -> Tween
@@ -222,9 +223,15 @@ func _build_ui() -> void:
 	title.add_theme_constant_override("shadow_offset_y", 3)
 	header_col.add_child(title)
 
-	# Crisp Golden Upgrade Points Badge (centered filigree pill)
+	# Crisp Golden Upgrade Points Badge + Coin Forge Button
 	var badge_center := CenterContainer.new()
 	header_col.add_child(badge_center)
+
+	var badge_row := HBoxContainer.new()
+	badge_row.name = "PointsAndForgeRow"
+	badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	badge_row.add_theme_constant_override("separation", 14)
+	badge_center.add_child(badge_row)
 
 	_points_plate = PanelContainer.new()
 	_points_plate.name = "UpgradePointsBadge"
@@ -237,8 +244,8 @@ func _build_ui() -> void:
 		plate_sb.texture_margin_right = 14.0
 		plate_sb.texture_margin_top = 10.0
 		plate_sb.texture_margin_bottom = 10.0
-		plate_sb.content_margin_left = 26.0
-		plate_sb.content_margin_right = 26.0
+		plate_sb.content_margin_left = 22.0
+		plate_sb.content_margin_right = 22.0
 		plate_sb.content_margin_top = 8.0
 		plate_sb.content_margin_bottom = 8.0
 		_points_plate.add_theme_stylebox_override("panel", plate_sb)
@@ -252,7 +259,7 @@ func _build_ui() -> void:
 		fallback_sb.content_margin_top = 6.0
 		fallback_sb.content_margin_bottom = 6.0
 		_points_plate.add_theme_stylebox_override("panel", fallback_sb)
-	badge_center.add_child(_points_plate)
+	badge_row.add_child(_points_plate)
 
 	_points_label = Label.new()
 	_points_label.name = "UpgradePointsLabel"
@@ -263,6 +270,17 @@ func _build_ui() -> void:
 	_points_label.add_theme_font_size_override("font_size", 16)
 	_points_label.add_theme_color_override("font_color", COLOR_GOLD)
 	_points_plate.add_child(_points_label)
+
+	_forge_button = Button.new()
+	_forge_button.name = "ForgePointButton"
+	_forge_button.text = "Forjar +1 Ponto (%d Fragmentos)" % GameState.COIN_FORGE_COST
+	_forge_button.custom_minimum_size = Vector2(248.0, 38.0)
+	_forge_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_forge_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_forge_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_style_parchment_button(_forge_button, 15)
+	_forge_button.pressed.connect(_on_forge_pressed)
+	badge_row.add_child(_forge_button)
 
 	# --- 3 Perfectly Aligned Equal-Size Dark Pixel-Art Cards (236x336 each) ---
 	var cards_row := HBoxContainer.new()
@@ -524,11 +542,21 @@ func _wire_focus_neighbors() -> void:
 		btn.focus_neighbor_left = btn.get_path_to(left_btn)
 		btn.focus_neighbor_right = btn.get_path_to(right_btn)
 		btn.focus_neighbor_bottom = btn.get_path_to(_close_button)
-		btn.focus_neighbor_top = btn.get_path_to(_close_button)
+		if is_instance_valid(_forge_button):
+			btn.focus_neighbor_top = btn.get_path_to(_forge_button)
+		else:
+			btn.focus_neighbor_top = btn.get_path_to(_close_button)
+
+	if buttons.size() > 0 and is_instance_valid(_forge_button):
+		_forge_button.focus_neighbor_bottom = _forge_button.get_path_to(buttons[0])
+		_forge_button.focus_neighbor_top = _forge_button.get_path_to(_close_button)
 
 	if buttons.size() > 0 and is_instance_valid(_close_button):
 		_close_button.focus_neighbor_top = _close_button.get_path_to(buttons[0])
-		_close_button.focus_neighbor_bottom = _close_button.get_path_to(buttons[0])
+		if is_instance_valid(_forge_button):
+			_close_button.focus_neighbor_bottom = _close_button.get_path_to(_forge_button)
+		else:
+			_close_button.focus_neighbor_bottom = _close_button.get_path_to(buttons[0])
 
 
 func _focus_first_interactive() -> void:
@@ -539,6 +567,9 @@ func _focus_first_interactive() -> void:
 		if is_instance_valid(btn) and not btn.disabled:
 			btn.grab_focus()
 			return
+	if is_instance_valid(_forge_button) and not _forge_button.disabled:
+		_forge_button.grab_focus()
+		return
 	if is_instance_valid(_close_button):
 		_close_button.grab_focus()
 
@@ -552,15 +583,27 @@ func _format_level_pips(level: int, max_level: int) -> String:
 
 func _refresh_ui() -> void:
 	var pts: int = GameState.get_upgrade_points()
-	var claimed_stage: bool = GameState.has_claimed_stage_upgrade()
+	var can_forge: bool = GameState.can_forge_upgrade_point()
+	var all_maxed: bool = (
+		GameState.blade_level + GameState.lantern_level + GameState.vigor_level
+		>= GameState.MAX_UPGRADE_LEVEL * 3
+	)
 
 	if is_instance_valid(_points_label):
-		if claimed_stage:
-			_points_label.text = "Melhoria desta fase concluída"
-			_points_label.add_theme_color_override("font_color", COLOR_INK_WARM)
+		_points_label.text = "Pontos de Melhoria: %d" % pts
+		_points_label.add_theme_color_override("font_color", COLOR_GOLD if pts > 0 else COLOR_INK_MUTED)
+
+	if is_instance_valid(_forge_button):
+		if all_maxed:
+			_forge_button.text = "Consagrações Completas"
+			_forge_button.disabled = true
+			_forge_button.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		else:
-			_points_label.text = "Pontos de Melhoria: %d" % pts
-			_points_label.add_theme_color_override("font_color", COLOR_GOLD if pts > 0 else COLOR_INK_MUTED)
+			_forge_button.text = "Forjar +1 Ponto (%d Fragmentos)" % GameState.COIN_FORGE_COST
+			_forge_button.disabled = not can_forge
+			_forge_button.mouse_default_cursor_shape = (
+				Control.CURSOR_POINTING_HAND if can_forge else Control.CURSOR_ARROW
+			)
 
 	for entry: Dictionary in UPGRADE_CATALOG:
 		var key: String = String(entry["key"])
@@ -594,13 +637,33 @@ func _refresh_ui() -> void:
 			card.modulate = Color.WHITE
 		else:
 			level_lbl.add_theme_color_override("font_color", COLOR_INK_MUTED)
-			buy_btn.text = "1 por Fase" if claimed_stage else "Sem Pontos"
+			buy_btn.text = "Sem Pontos"
 			buy_btn.disabled = true
 			buy_btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			card.modulate = Color(0.74, 0.72, 0.70, 0.92)
 			card.scale = Vector2.ONE
 			if is_instance_valid(glow):
 				glow.visible = false
+
+
+func _on_forge_pressed() -> void:
+	if not GameState.can_forge_upgrade_point():
+		AudioManager.play_sfx("shield_ricochet", -6.0, 0.04)
+		return
+
+	if not GameState.forge_upgrade_point_from_coins():
+		return
+
+	_refresh_ui()
+	if is_instance_valid(_points_plate):
+		_points_plate.pivot_offset = _points_plate.size * 0.5
+		var ctw: Tween = create_tween()
+		ctw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		ctw.tween_property(_points_plate, "scale", Vector2(1.08, 1.08), 0.08)
+		ctw.tween_property(_points_plate, "scale", Vector2.ONE, 0.16)
+	if is_instance_valid(_forge_button):
+		_spawn_ember_burst(_forge_button.get_global_rect().get_center())
+	call_deferred("_focus_first_interactive")
 
 
 func _on_upgrade_pressed(key: String) -> void:

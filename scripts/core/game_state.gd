@@ -29,6 +29,7 @@ const MAIN_MENU_PATH: String = "res://scenes/ui/main_menu.tscn"
 const TOTAL_LORE_ENTRIES: int = 6
 const COMBO_TIMEOUT: float = 4.5
 const MAX_UPGRADE_LEVEL: int = 2
+const COIN_FORGE_COST: int = 12
 
 const UPGRADE_COSTS: Dictionary = {
 	"blade": [4, 8],
@@ -44,9 +45,9 @@ var current_level_path: String = FIRST_LEVEL_PATH
 var blade_level: int = 0
 var lantern_level: int = 0
 var vigor_level: int = 0
-var upgrade_points: int = 1
+var upgrade_points: int = 0
 var stage_upgrade_claimed: Dictionary = {}
-var stage_points_granted: Dictionary = {"Fase1": true}
+var stage_points_granted: Dictionary = {}
 
 # Persistent world state
 var collected_coin_ids: Dictionary = {}
@@ -208,9 +209,24 @@ func can_purchase_upgrade(upgrade_id: String) -> bool:
 		return false
 	if upgrade_points <= 0:
 		return false
-	if has_claimed_stage_upgrade():
-		return false
 	return get_upgrade_level(upgrade_id) < MAX_UPGRADE_LEVEL
+
+
+func can_forge_upgrade_point() -> bool:
+	var remaining_upgrades: int = (MAX_UPGRADE_LEVEL * 3) - (blade_level + lantern_level + vigor_level)
+	return coins >= COIN_FORGE_COST and upgrade_points < remaining_upgrades
+
+
+func forge_upgrade_point_from_coins() -> bool:
+	if not can_forge_upgrade_point():
+		return false
+	coins = maxi(0, coins - COIN_FORGE_COST)
+	upgrade_points += 1
+	AudioManager.play_sfx("upgrade", -1.5, 0.04)
+	coins_changed.emit(coins)
+	upgrades_changed.emit()
+	_save_progress()
+	return true
 
 
 func purchase_upgrade(upgrade_id: String) -> bool:
@@ -473,9 +489,9 @@ func reset_run() -> void:
 	blade_level = 0
 	lantern_level = 0
 	vigor_level = 0
-	upgrade_points = 1
+	upgrade_points = 0
 	stage_upgrade_claimed.clear()
-	stage_points_granted = {"Fase1": true}
+	stage_points_granted.clear()
 	collected_coin_ids.clear()
 	activated_checkpoints.clear()
 	discovered_lore.clear()
@@ -519,6 +535,14 @@ func return_to_menu() -> void:
 	AudioManager.stop_ambience()
 	if ResourceLoader.exists(MAIN_MENU_PATH):
 		transition_to_level(MAIN_MENU_PATH)
+
+
+func mark_run_completed() -> void:
+	_clear_gameplay_save()
+
+
+func save_progress() -> void:
+	_save_progress()
 
 
 # --- CHECKPOINT & INTRO TRACKING ---
@@ -570,37 +594,38 @@ func load_settings_and_progress() -> void:
 
 	_is_loading_config = true
 
-	coins = maxi(0, int(config.get_value("progress", "coins", 0)))
-	current_level_path = String(config.get_value("progress", "current_level", FIRST_LEVEL_PATH))
-	blade_level = clampi(int(config.get_value("progress", "blade_level", 0)), 0, MAX_UPGRADE_LEVEL)
-	lantern_level = clampi(int(config.get_value("progress", "lantern_level", 0)), 0, MAX_UPGRADE_LEVEL)
-	vigor_level = clampi(int(config.get_value("progress", "vigor_level", 0)), 0, MAX_UPGRADE_LEVEL)
+	if config.has_section("progress"):
+		coins = maxi(0, int(config.get_value("progress", "coins", 0)))
+		current_level_path = String(config.get_value("progress", "current_level", FIRST_LEVEL_PATH))
+		blade_level = clampi(int(config.get_value("progress", "blade_level", 0)), 0, MAX_UPGRADE_LEVEL)
+		lantern_level = clampi(int(config.get_value("progress", "lantern_level", 0)), 0, MAX_UPGRADE_LEVEL)
+		vigor_level = clampi(int(config.get_value("progress", "vigor_level", 0)), 0, MAX_UPGRADE_LEVEL)
 
-	var loaded_claimed: Variant = config.get_value("progress", "stage_upgrade_claimed", {})
-	stage_upgrade_claimed = (loaded_claimed as Dictionary).duplicate(true) if loaded_claimed is Dictionary else {}
+		var loaded_claimed: Variant = config.get_value("progress", "stage_upgrade_claimed", {})
+		stage_upgrade_claimed = (loaded_claimed as Dictionary).duplicate(true) if loaded_claimed is Dictionary else {}
 
-	var loaded_granted: Variant = config.get_value("progress", "stage_points_granted", null)
-	if loaded_granted is Dictionary:
-		stage_points_granted = (loaded_granted as Dictionary).duplicate(true)
-	else:
-		stage_points_granted = {"Fase1": true, _get_stage_key(current_level_path): true}
+		var loaded_granted: Variant = config.get_value("progress", "stage_points_granted", null)
+		if loaded_granted is Dictionary:
+			stage_points_granted = (loaded_granted as Dictionary).duplicate(true)
+		else:
+			stage_points_granted = {"Fase1": true, _get_stage_key(current_level_path): true}
 
-	var default_pts: int = 0 if has_claimed_stage_upgrade(current_level_path) else 1
-	upgrade_points = maxi(0, int(config.get_value("progress", "upgrade_points", default_pts)))
+		var default_pts: int = 0 if has_claimed_stage_upgrade(current_level_path) else 1
+		upgrade_points = maxi(0, int(config.get_value("progress", "upgrade_points", default_pts)))
 
-	var loaded_coins: Variant = config.get_value("progress", "collected_coin_ids", {})
-	collected_coin_ids = (loaded_coins as Dictionary).duplicate(true) if loaded_coins is Dictionary else {}
+		var loaded_coins: Variant = config.get_value("progress", "collected_coin_ids", {})
+		collected_coin_ids = (loaded_coins as Dictionary).duplicate(true) if loaded_coins is Dictionary else {}
 
-	var loaded_checkpoints: Variant = config.get_value("progress", "activated_checkpoints", {})
-	activated_checkpoints = (loaded_checkpoints as Dictionary).duplicate(true) if loaded_checkpoints is Dictionary else {}
+		var loaded_checkpoints: Variant = config.get_value("progress", "activated_checkpoints", {})
+		activated_checkpoints = (loaded_checkpoints as Dictionary).duplicate(true) if loaded_checkpoints is Dictionary else {}
 
-	var loaded_lore: Variant = config.get_value("progress", "discovered_lore", {})
-	discovered_lore = (loaded_lore as Dictionary).duplicate(true) if loaded_lore is Dictionary else {}
+		var loaded_lore: Variant = config.get_value("progress", "discovered_lore", {})
+		discovered_lore = (loaded_lore as Dictionary).duplicate(true) if loaded_lore is Dictionary else {}
 
-	enemies_defeated = maxi(0, int(config.get_value("progress", "enemies_defeated", 0)))
-	deaths_count = maxi(0, int(config.get_value("progress", "deaths_count", 0)))
-	max_combo = maxi(0, int(config.get_value("progress", "max_combo", 0)))
-	run_time_seconds = maxf(0.0, float(config.get_value("progress", "run_time_seconds", 0.0)))
+		enemies_defeated = maxi(0, int(config.get_value("progress", "enemies_defeated", 0)))
+		deaths_count = maxi(0, int(config.get_value("progress", "deaths_count", 0)))
+		max_combo = maxi(0, int(config.get_value("progress", "max_combo", 0)))
+		run_time_seconds = maxf(0.0, float(config.get_value("progress", "run_time_seconds", 0.0)))
 
 	AudioManager.music_volume = float(config.get_value("settings", "music_volume", AudioManager.music_volume))
 	AudioManager.sfx_volume = float(config.get_value("settings", "sfx_volume", AudioManager.sfx_volume))
@@ -656,5 +681,4 @@ func _clear_gameplay_save() -> void:
 	for sec: String in ["progress", "fase_1", "fase_2", "fase_3"]:
 		if config.has_section(sec):
 			config.erase_section(sec)
-	_write_progress_to_config(config)
 	config.save(SAVE_PATH)

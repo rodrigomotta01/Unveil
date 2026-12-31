@@ -60,6 +60,10 @@ const FLASHLIGHT_OFFSET_X: float = 25.0
 const FLASHLIGHT_BASE_Y: float = -4.0
 const SWORD_TIP_OFFSET: Vector2 = Vector2(28.0, -2.0)
 const SWORD_LIGHT_HOLD_RELEASE_THRESHOLD: float = 0.25
+const SWORD_LIGHT_MAX_AIM_RAD: float = 0.7330382858 # 42 degrees
+const SWORD_LIGHT_MOUSE_FLIP_DEADZONE: float = 24.0
+const SWORD_LIGHT_TRANSITION_SPEED: float = 1.25
+const INVULN_DURATION: float = 1.1
 const FOOTSTEP_INTERVAL: float = 0.26
 const FEET_PARTICLE_OFFSET: Vector2 = Vector2(0.0, 44.0)
 
@@ -83,10 +87,13 @@ var moedas: int = 0
 
 var _sword_light_state: SwordLightState = SwordLightState.NONE
 var _sword_light_hold_elapsed: float = 0.0
+var _sword_light_release_queued: bool = false
+var _sword_light_from_mouse: bool = false
 
 var _sprite_base_scale: Vector2 = Vector2(1.75, 1.75)
 var _shadow_base_scale: Vector2 = Vector2(0.06, 0.066)
 var _squash_tween: Tween = null
+var _invuln_blink_tween: Tween = null
 var _was_grounded_physics: bool = true
 var _prev_velocity_y: float = 0.0
 
@@ -107,6 +114,7 @@ var _dash_ignored_bodies: Array[PhysicsBody2D] = []
 
 var _damage_seq: int = 0
 var _hit_this_swing: Dictionary = {}
+var _slash_arc_spawned: bool = false
 
 # Cache para throttle do HUD sem gerar spam de sinal
 var _last_hud_health: int = -1
@@ -144,6 +152,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if AudioManager.has_method("set_beam_hum"):
+		AudioManager.call("set_beam_hum", false, 0.0)
 	if GameState.has_signal("upgrades_changed") and GameState.upgrades_changed.is_connected(_on_upgrades_changed):
 		GameState.upgrades_changed.disconnect(_on_upgrades_changed)
 	if GameState.has_signal("coins_changed") and GameState.coins_changed.is_connected(_on_coins_changed):
@@ -186,6 +196,11 @@ func _physics_process(delta: float) -> void:
 
 	# --- CONTROLE DE FRAMES DE COLISAO EM SEGUNDO PLANO ---
 	if is_attacking and animated_sprite_2d.animation == "Attack":
+		if not _slash_arc_spawned and animated_sprite_2d.frame >= 4:
+			_slash_arc_spawned = true
+			if EffectsManager.has_method("spawn_sword_slash_arc"):
+				var slash_pos: Vector2 = global_position + Vector2(36.0 * _facing_direction, -4.0)
+				EffectsManager.call("spawn_sword_slash_arc", slash_pos, _facing_direction)
 		var attack_active: bool = animated_sprite_2d.frame in [5, 6, 7]
 		collision_ataque.disabled = not attack_active
 		if attack_active:
@@ -215,8 +230,11 @@ func _physics_process(delta: float) -> void:
 	_was_grounded_physics = on_floor_now
 
 	# --- JUMP BUFFER ---
-	if Input.is_action_just_pressed("ui_accept") and _sword_light_state == SwordLightState.NONE:
-		_jump_buffer_timer = JUMP_BUFFER_TIME
+	if Input.is_action_just_pressed("ui_accept"):
+		if _sword_light_state == SwordLightState.SHEATHE:
+			_cancel_sword_light()
+		if _sword_light_state == SwordLightState.NONE:
+			_jump_buffer_timer = JUMP_BUFFER_TIME
 	else:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 
@@ -262,6 +280,17 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer_timer = 0.0
 		_attack_buffer_timer = 0.0
 		velocity.x = 0.0
+
+		if _sword_light_state == SwordLightState.HOLD:
+			var h_input: float = Input.get_axis("Left", "Right")
+			if absf(h_input) > 0.1:
+				_facing_direction = signf(h_input)
+				_sword_light_from_mouse = false
+			elif _sword_light_from_mouse:
+				var aim_dx: float = get_global_mouse_position().x - global_position.x
+				if absf(aim_dx) > SWORD_LIGHT_MOUSE_FLIP_DEADZONE:
+					_facing_direction = 1.0 if aim_dx > 0.0 else -1.0
+
 		animated_sprite_2d.flip_h = (_facing_direction < 0.0)
 		area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
 
@@ -270,8 +299,13 @@ func _physics_process(delta: float) -> void:
 				_start_sword_light_sheathe()
 			else:
 				flashlight.position = Vector2(SWORD_TIP_OFFSET.x * _facing_direction, SWORD_TIP_OFFSET.y)
-				if flashlight.has_method("set_fixed_direction"):
-					flashlight.set_fixed_direction(Vector2(_facing_direction, 0.0))
+				var aim_angle: float = _compute_sword_light_aim_angle()
+				if flashlight.has_method("set_aim_angle"):
+					flashlight.set_aim_angle(aim_angle)
+				elif flashlight.has_method("set_fixed_direction"):
+					flashlight.set_fixed_direction(Vector2.from_angle(aim_angle))
+				if AudioManager.has_method("set_beam_hum"):
+					AudioManager.call("set_beam_hum", true, flashlight.get_battery_ratio())
 
 		if not on_floor_now and velocity.y > 40.0:
 			_cancel_sword_light()
@@ -288,7 +322,7 @@ func _physics_process(delta: float) -> void:
 		if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
 			_jump_buffer_timer = 0.0
 			_coyote_timer = 0.0
-			if on_floor_now and Input.is_action_pressed("Down"):
+			if on_floor_now and Input.is_action_pressed("Down") and _is_standing_on_one_way_platform():
 				position.y += 1.0
 			else:
 				velocity.y = JUMP_VELOCITY
@@ -299,9 +333,10 @@ func _physics_process(delta: float) -> void:
 		# Movimentacao Horizontal com aceleracao/desaceleracao suave por delta
 		var direction: float = Input.get_axis("Left", "Right")
 		if direction != 0.0:
-			_facing_direction = signf(direction)
-			animated_sprite_2d.flip_h = direction < 0.0
-			area_ataque.scale.x = -1.0 if direction < 0.0 else 1.0
+			if not is_attacking:
+				_facing_direction = signf(direction)
+				animated_sprite_2d.flip_h = direction < 0.0
+				area_ataque.scale.x = -1.0 if direction < 0.0 else 1.0
 			var accel: float = GROUND_ACCEL if on_floor_now else (AIR_ACCEL * (APEX_AIR_CONTROL_MULT if in_apex else 1.0))
 			velocity.x = move_toward(velocity.x, direction * SPEED, accel * delta)
 		else:
@@ -470,16 +505,20 @@ func _start_sword_light_sheathe() -> void:
 	_sword_light_state = SwordLightState.SHEATHE
 	velocity.x = 0.0
 	animated_sprite_2d.flip_h = (_facing_direction < 0.0)
-	animated_sprite_2d.speed_scale = 1.0
+	animated_sprite_2d.speed_scale = 1.25
 	animated_sprite_2d.offset.y = 0
 	animated_sprite_2d.play("SwordLightSheathe")
-	AudioManager.play_sfx("flashlight_toggle", -6.0)
+	AudioManager.play_sfx("sword_sheathe", -4.0)
+	if AudioManager.has_method("set_beam_hum"):
+		AudioManager.set_beam_hum(false, 1.0)
 
 
 func _cancel_sword_light() -> void:
 	if _sword_light_state == SwordLightState.NONE:
 		if is_instance_valid(flashlight) and flashlight.enabled:
 			flashlight.enabled = false
+		if AudioManager.has_method("set_beam_hum"):
+			AudioManager.set_beam_hum(false, 1.0)
 		return
 	_sword_light_state = SwordLightState.NONE
 	_sword_light_hold_elapsed = 0.0
@@ -487,6 +526,52 @@ func _cancel_sword_light() -> void:
 		flashlight.enabled = false
 		if flashlight.has_method("clear_fixed_direction"):
 			flashlight.clear_fixed_direction()
+	if AudioManager.has_method("set_beam_hum"):
+		AudioManager.set_beam_hum(false, 1.0)
+
+
+func _compute_sword_light_aim_angle() -> float:
+	var base_angle: float = 0.0 if _facing_direction >= 0.0 else PI
+	var max_tilt: float = deg_to_rad(42.0)
+	var vertical_axis: float = 0.0
+	if InputMap.has_action("Up") and Input.is_action_pressed("Up"):
+		vertical_axis -= 1.0
+	elif Input.is_action_pressed("ui_up"):
+		vertical_axis -= 1.0
+	if InputMap.has_action("Down") and Input.is_action_pressed("Down"):
+		vertical_axis += 1.0
+	elif Input.is_action_pressed("ui_down"):
+		vertical_axis += 1.0
+	if vertical_axis != 0.0:
+		var tilt_sign: float = vertical_axis * (1.0 if _facing_direction >= 0.0 else -1.0)
+		return base_angle + tilt_sign * deg_to_rad(32.0)
+
+	if is_instance_valid(flashlight):
+		var to_mouse: Vector2 = get_global_mouse_position() - flashlight.global_position
+		if to_mouse.length_squared() > 400.0:
+			var raw_angle: float = to_mouse.angle()
+			var rel: float = wrapf(raw_angle - base_angle, -PI, PI)
+			if absf(rel) <= deg_to_rad(70.0):
+				return base_angle + clampf(rel, -max_tilt, max_tilt)
+	return base_angle
+
+
+func _is_standing_on_one_way_platform() -> bool:
+	for i in range(get_slide_collision_count()):
+		var col := get_slide_collision(i)
+		if col == null or col.get_normal().y >= -0.5:
+			continue
+		var collider := col.get_collider()
+		if collider is Node:
+			var shape_owner_id: int = col.get_collider_shape_index()
+			if collider is CollisionObject2D:
+				var co := collider as CollisionObject2D
+				var owner_id: int = co.shape_find_owner(shape_owner_id)
+				if owner_id != -1 and co.is_shape_owner_one_way_collision_enabled(owner_id):
+					return true
+			if collider.is_in_group("one_way_platform"):
+				return true
+	return false
 
 
 func _spawn_dash_afterimage() -> void:

@@ -130,6 +130,14 @@ static func get_gothic_texture(tex_name_or_path: String) -> Texture2D:
 	return null
 
 
+static func clear_caches() -> void:
+	_font_cache.clear()
+	_tex_cache.clear()
+	_slider_grabber_normal = null
+	_slider_grabber_highlight = null
+	_slider_grabber_disabled = null
+
+
 # --- 9-SLICE STYLEBOX TEXTURE FACTORIES ---
 
 static func _make_nine_slice(

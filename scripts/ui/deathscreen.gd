@@ -3,16 +3,16 @@ extends CanvasLayer
 ## Dark Souls 3-inspired ceremonial Death Screen running safely while paused.
 ## Renders a centered horizontal crimson banner ("V O C Ê   T O M B O U") with
 ## filigree ornament, a frameless italic tip at the bottom, and clean skip unlock
-## after 0.55s before emitting the finished signal.
+## after 0.35s before emitting the finished signal.
 
 signal finished
 
 const DEATH_VIDEO: VideoStream = preload("res://assets/sprites/ui/death.ogv")
-const SKIP_UNLOCK_DELAY: float = 0.55
+const SKIP_UNLOCK_DELAY: float = 0.35
 
 const TACTICAL_TIPS: Array[String] = [
-	"Quebre o escudo das sombras com a lanterna [Botão Direito] antes de golpear.",
-	"Use [U] junto às fogueiras para consagrar melhorias no Relicário.",
+	"Quebre o escudo das sombras com a lanterna [RMB] antes de golpear.",
+	"Use [U] junto às fogueiras para consagrar melhorias no Altar de Melhorias.",
 	"A esquiva [Shift] concede breve invulnerabilidade para atravessar golpes.",
 	"Apague a lanterna antes de extingui-la por completo para recarregar mais depressa.",
 	"Explore caminhos elevados em busca de Relíquias de Lore e Fragmentos Lunares.",
@@ -101,10 +101,6 @@ func _input(event: InputEvent) -> void:
 		if key_ev.pressed and not key_ev.echo:
 			if key_ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]:
 				should_skip = true
-	elif event is InputEventMouseButton:
-		var mouse_ev := event as InputEventMouseButton
-		if mouse_ev.pressed and mouse_ev.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-			should_skip = true
 
 	if should_skip:
 		get_viewport().set_input_as_handled()

@@ -36,6 +36,11 @@ static var _cached_torch_frames: SpriteFrames = null
 static var _cached_onboarding_font: Font = null
 
 
+static func clear_caches() -> void:
+	_cached_torch_frames = null
+	_cached_onboarding_font = null
+
+
 class RuinsAtmosphereRuntime extends Node:
 	var grounded_entries: Array[Dictionary] = []
 	var torch_lights: Array[Dictionary] = []
@@ -236,12 +241,12 @@ static func decorate(level: Node2D) -> void:
 	# 3. Arcane Violet Ruin Braziers + Warm Gold Checkpoint Braziers + Moonlight Shafts
 	var arcane_braziers: Array[Vector2] = [
 		Vector2(160, 480),
-		Vector2(512, 480),
+		Vector2(552, 480),
 		Vector2(960, 480),
 		Vector2(1840, 416),
 		Vector2(2432, 384),
 		Vector2(3424, 384),
-		Vector2(3744, 256),
+		Vector2(3640, 256),
 		Vector2(4048, 384),
 		Vector2(4656, 384),
 		Vector2(5584, 352),
@@ -270,7 +275,7 @@ static func decorate(level: Node2D) -> void:
 	_add_lore_shrine(
 		root,
 		runtime,
-		Vector2(380, 480),
+		Vector2(300, 480),
 		"lore_03_columns",
 		"As Colunas Caídas",
 		"Aqui erguia-se o Pórtico da Vigília. Quando a pedra esqueceu a luz, as plataformas adormeceram à espera de um feixe que as despertasse."

@@ -216,6 +216,12 @@ func _on_animation_finished() -> void:
 		_is_appearing = false
 		if anim_sprite.sprite_frames and anim_sprite.sprite_frames.has_animation("SummonIdle"):
 			anim_sprite.play("SummonIdle")
+		if is_instance_valid(hit_zone):
+			for body in hit_zone.get_overlapping_bodies():
+				if body is Node2D:
+					_on_body_entered(body as Node2D)
+					if is_dead:
+						break
 	elif anim_sprite.animation == "SummonDeath":
 		queue_free()
 
@@ -225,6 +231,10 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 
 	if body.is_in_group("player"):
+		if body.get("is_dead") == true or body.get("invencivel") == true:
+			return
+		if body.get("_dash_timer") != null and float(body.get("_dash_timer")) > 0.0:
+			return
 		if body.has_method("damage"):
 			body.damage(global_position)
 			die()

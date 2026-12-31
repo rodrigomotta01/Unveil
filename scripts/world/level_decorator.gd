@@ -12,7 +12,6 @@ const TEX_TORCH_FLAME_PATH: String = "res://assets/sprites/environment/TX FX Tor
 const TEX_VILLAGE_PROPS_PATH: String = "res://assets/sprites/environment/Village Props.png"
 const TEX_TX_VILLAGE_PATH: String = "res://assets/sprites/environment/TX Village Props.png"
 const TEX_DUNGEON_CASTLE_PATH: String = "res://assets/sprites/environment/DungeonCastle.png"
-const COIN_SCENE_PATH: String = "res://scenes/collectibles/coin.tscn"
 const FOG_SHADER_PATH: String = "res://shaders/fog.gdshader"
 const VIGNETTE_SHADER_PATH: String = "res://shaders/vignette_atmosphere.gdshader"
 const FONT_ONBOARDING_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
@@ -54,6 +53,11 @@ const DC_DARK_DOOR := Rect2(2, 502, 29, 46)
 
 static var _cached_torch_frames: SpriteFrames = null
 static var _cached_onboarding_font: Font = null
+
+
+static func clear_caches() -> void:
+	_cached_torch_frames = null
+	_cached_onboarding_font = null
 
 
 ## Runtime helper attached to each decorated level to drive organic torch flicker,
@@ -243,7 +247,7 @@ static func decorate_fase_1(level: Node2D) -> void:
 	# --- Warm amber guiding braziers along the nocturnal forest trail ---
 	var fase1_torches: Array[Vector2] = [
 		Vector2(440, 512),
-		Vector2(1360, 448),
+		Vector2(1290, 448),
 		Vector2(4020, 288),
 		Vector2(6540, 160),
 		Vector2(10455, 288),
@@ -306,6 +310,13 @@ static func decorate_fase_1(level: Node2D) -> void:
 		"Os últimos artífices destilaram luar líquido em cristal negro. Apenas seu feixe expõe a carne verdadeira oculta atrás do Véu."
 	)
 
+	# --- Volumetric Nocturnal Forest Fog Bands (x = 0..14400) ---
+	_add_fog_band(root, Vector2(0, 390), Vector2(2700, 180), Color(0.36, 0.50, 0.72, 0.20), 0.015, 2.2)
+	_add_fog_band(root, Vector2(2600, 290), Vector2(2800, 185), Color(0.32, 0.46, 0.68, 0.22), -0.014, 2.4)
+	_add_fog_band(root, Vector2(5300, 175), Vector2(3000, 185), Color(0.36, 0.52, 0.74, 0.20), 0.016, 2.3)
+	_add_fog_band(root, Vector2(8200, 195), Vector2(3100, 185), Color(0.34, 0.48, 0.70, 0.22), -0.015, 2.5)
+	_add_fog_band(root, Vector2(11200, 260), Vector2(3200, 185), Color(0.36, 0.50, 0.72, 0.20), 0.017, 2.3)
+
 	# --- Nocturnal Forest Fireflies (emerald-gold) ---
 	runtime.ambient_emitter = _create_ambient_particles(
 		root,
@@ -319,200 +330,6 @@ static func decorate_fase_1(level: Node2D) -> void:
 
 	# --- Cinematic Vignette (Nocturnal Midnight Blue, lifted for readability) ---
 	runtime.vignette_material = _mount_vignette(level, Color(0.03, 0.06, 0.13, 1.0), 0.26)
-
-
-static func decorate_fase_2(level: Node2D) -> void:
-	if not is_instance_valid(level) or level.get_node_or_null("LevelDecorations") != null:
-		return
-
-	var root := _create_decoration_root(level)
-	var runtime := _attach_runtime(root, level)
-
-	var vp_tex: Texture2D = load(TEX_VILLAGE_PROPS_PATH) as Texture2D
-	var dc_tex: Texture2D = load(TEX_DUNGEON_CASTLE_PATH) as Texture2D
-
-	var ruin_tint := Color(0.76, 0.72, 0.94, 0.94)
-	var torch_flame_tint := Color(0.78, 0.62, 1.55, 1.0)
-	var torch_light_color := Color(0.68, 0.56, 1.0, 1.0)
-
-	# --- Rich Gothic Ruins Architecture from DungeonCastle.png (z_index = -1) ---
-	if dc_tex != null:
-		var castle_props: Array[Dictionary] = [
-			{"pos": Vector2(180, 528), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.15, 2.15)},
-			{"pos": Vector2(360, 528), "region": DC_SLENDER_PILLAR, "scale": Vector2(2.1, 2.3)},
-			{"pos": Vector2(580, 528), "region": DC_THICK_COLUMN, "scale": Vector2(2.0, 2.2)},
-			{"pos": Vector2(695, 528), "region": DC_KNIGHT_STATUE, "scale": Vector2(1.9, 1.9)},
-			{"pos": Vector2(960, 528), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.1, 2.1)},
-			{"pos": Vector2(1175, 448), "region": DC_OBELISK, "scale": Vector2(1.85, 1.85)},
-			{"pos": Vector2(1775, 400), "region": DC_STATUE, "scale": Vector2(1.9, 1.9)},
-			{"pos": Vector2(1960, 512), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.2, 2.2)},
-			{"pos": Vector2(2170, 512), "region": DC_SLENDER_PILLAR, "scale": Vector2(2.1, 2.3)},
-			{"pos": Vector2(2540, 128), "region": DC_KNIGHT_STATUE, "scale": Vector2(1.85, 1.85)},
-			{"pos": Vector2(3620, 368), "region": DC_THICK_COLUMN, "scale": Vector2(2.0, 2.25)},
-			{"pos": Vector2(3770, 320), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.1, 2.1)},
-			{"pos": Vector2(3940, 320), "region": DC_STATUE, "scale": Vector2(1.85, 1.85)},
-			{"pos": Vector2(4660, 384), "region": DC_SLENDER_PILLAR, "scale": Vector2(2.1, 2.3)},
-			{"pos": Vector2(4870, 384), "region": DC_GRAVE_LARGE, "scale": Vector2(1.7, 1.7)},
-			{"pos": Vector2(5060, 384), "region": DC_KNIGHT_STATUE, "scale": Vector2(1.9, 1.9)},
-			{"pos": Vector2(5155, 384), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.35, 2.35)},
-		]
-		for p: Dictionary in castle_props:
-			_add_atlas_prop(root, runtime, dc_tex, p["region"] as Rect2, p["pos"] as Vector2, p["scale"] as Vector2, ruin_tint)
-
-	if vp_tex != null:
-		for spos: Vector2 in [Vector2(300, 528), Vector2(1030, 528), Vector2(4790, 384)]:
-			_add_atlas_prop(root, runtime, vp_tex, VP_STONE_WALL, spos, Vector2(1.3, 1.3), Color(0.68, 0.65, 0.85, 0.85))
-
-	# --- Arcane Violet-Blue Ruin Torches ---
-	var fase2_torches: Array[Vector2] = [
-		Vector2(240, 528),
-		Vector2(520, 528),
-		Vector2(905, 528),
-		Vector2(1810, 400),
-		Vector2(2020, 512),
-		Vector2(2145, 512),
-		Vector2(3695, 368),
-		Vector2(3910, 320),
-		Vector2(4730, 384),
-		Vector2(5090, 384),
-	]
-	for i: int in range(fase2_torches.size()):
-		_add_torch(root, runtime, vp_tex, fase2_torches[i], torch_flame_tint, torch_light_color, 1.05, 2.9, float(i) * 1.13)
-
-	# --- Volumetric Low Indigo-Violet Fog Bands ---
-	_add_fog_band(root, Vector2(-100, 410), Vector2(1450, 175), Color(0.58, 0.52, 0.92, 0.24), 0.016, 2.2)
-	_add_fog_band(root, Vector2(1800, 390), Vector2(1700, 190), Color(0.54, 0.48, 0.90, 0.26), -0.014, 2.5)
-	_add_fog_band(root, Vector2(3600, 265), Vector2(1750, 195), Color(0.60, 0.54, 0.94, 0.22), 0.018, 2.3)
-
-	# --- Lore Shrines (4/6) ---
-	_add_lore_shrine(
-		root, runtime,
-		Vector2(460, 528),
-		"lore_03_columns",
-		"As Colunas Caídas",
-		"Aqui erguia-se o Pórtico da Vigília. Quando a pedra esqueceu a luz, as plataformas adormeceram à espera de um feixe que as despertasse."
-	)
-	_add_lore_shrine(
-		root, runtime,
-		Vector2(3860, 320),
-		"lore_04_guardians",
-		"Os Guardiões Corrompidos",
-		"Cavaleiros jurados a proteger o Santuário vestiram o Véu como armadura eterna. Sem a Lanterna, nenhuma lâmina atravessa seu juramento."
-	)
-
-	# --- Arcane Violet Dust Particles ---
-	runtime.ambient_emitter = _create_ambient_particles(
-		root,
-		32,
-		Color(0.76, 0.62, 1.0, 0.85),
-		Vector2(0.0, -18.0),
-		10.0,
-		22.0,
-		2.6
-	)
-
-	# --- Cinematic Vignette (Deep Ruins Violet) ---
-	runtime.vignette_material = _mount_vignette(level, Color(0.06, 0.04, 0.14, 1.0), 0.28)
-
-
-static func decorate_fase_3(level: Node2D) -> void:
-	if not is_instance_valid(level) or level.get_node_or_null("LevelDecorations") != null:
-		return
-
-	var root := _create_decoration_root(level)
-	var runtime := _attach_runtime(root, level)
-
-	var vp_tex: Texture2D = load(TEX_VILLAGE_PROPS_PATH) as Texture2D
-	var dc_tex: Texture2D = load(TEX_DUNGEON_CASTLE_PATH) as Texture2D
-
-	var sanctuary_tint := Color(0.84, 0.66, 0.72, 0.94)
-	var arena_bg_tint := Color(0.68, 0.46, 0.56, 0.82)
-	var torch_flame_tint := Color(1.58, 0.48, 0.34, 1.0)
-	var torch_light_color := Color(1.0, 0.46, 0.34, 1.0)
-
-	# --- Cathedral Sanctuary Architecture along Approach & Boss Arena Backdrop ---
-	if dc_tex != null:
-		var approach_props: Array[Dictionary] = [
-			{"pos": Vector2(-50, 512), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.2, 2.2)},
-			{"pos": Vector2(140, 480), "region": DC_SLENDER_PILLAR, "scale": Vector2(2.0, 2.2)},
-			{"pos": Vector2(256, 448), "region": DC_KNIGHT_STATUE, "scale": Vector2(1.9, 1.9)},
-			{"pos": Vector2(395, 384), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.3, 2.3)},
-			{"pos": Vector2(490, 384), "region": DC_STATUE, "scale": Vector2(1.9, 1.9)},
-			{"pos": Vector2(610, 448), "region": DC_OBELISK, "scale": Vector2(1.85, 1.85)},
-			{"pos": Vector2(825, 544), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.4, 2.4)},
-		]
-		for p: Dictionary in approach_props:
-			_add_atlas_prop(root, runtime, dc_tex, p["region"] as Rect2, p["pos"] as Vector2, p["scale"] as Vector2, sanctuary_tint)
-
-		# Boss Arena monumental cathedral columns & arches (ground-snapped at z_index = -1).
-		var arena_backdrop: Array[Dictionary] = [
-			{"pos": Vector2(1140, 560), "region": DC_THICK_COLUMN, "scale": Vector2(2.3, 3.0)},
-			{"pos": Vector2(1500, 560), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.7, 2.7)},
-			{"pos": Vector2(1936, 560), "region": DC_GOTHIC_ARCH, "scale": Vector2(3.1, 3.1)},
-			{"pos": Vector2(2370, 560), "region": DC_GOTHIC_ARCH, "scale": Vector2(2.7, 2.7)},
-			{"pos": Vector2(2730, 560), "region": DC_THICK_COLUMN, "scale": Vector2(2.3, 3.0)},
-		]
-		for a: Dictionary in arena_backdrop:
-			_add_atlas_prop(root, runtime, dc_tex, a["region"] as Rect2, a["pos"] as Vector2, a["scale"] as Vector2, arena_bg_tint)
-
-	if vp_tex != null:
-		for bpos: Vector2 in [Vector2(-15, 512), Vector2(340, 416), Vector2(545, 416)]:
-			_add_atlas_prop(root, runtime, vp_tex, VP_BANNER, bpos, Vector2(1.4, 1.4), sanctuary_tint)
-
-	# --- Crimson-Amber Sanctuary Torches ---
-	var fase3_torches: Array[Vector2] = [
-		Vector2(-80, 512),
-		Vector2(85, 512),
-		Vector2(215, 448),
-		Vector2(365, 384),
-		Vector2(515, 416),
-		Vector2(675, 480),
-		Vector2(775, 512),
-	]
-	for i: int in range(fase3_torches.size()):
-		_add_torch(root, runtime, vp_tex, fase3_torches[i], torch_flame_tint, torch_light_color, 1.12, 2.8, float(i) * 0.95)
-
-	# Arena perimeter ceremonial braziers (backdrop lights framing the boss arena).
-	for j: int in range(3):
-		var bx: float = 1140.0 + float(j) * 795.0
-		_add_torch(root, runtime, vp_tex, Vector2(bx, 548), torch_flame_tint, torch_light_color, 1.22, 3.4, float(j) * 1.9, false)
-
-	# --- Volumetric Crimson-Plum Sanctuary Fog ---
-	_add_fog_band(root, Vector2(-240, 390), Vector2(1150, 185), Color(0.76, 0.34, 0.48, 0.24), 0.018, 2.2)
-	_add_fog_band(root, Vector2(900, 425), Vector2(2120, 190), Color(0.78, 0.30, 0.44, 0.26), -0.020, 2.6)
-
-	# --- 3 Strategic Lunar Fragments (Coins) in the Pre-Boss Corridor ---
-	_spawn_fase3_coins(root)
-
-	# --- Lore Shrines (6/6) ---
-	_add_lore_shrine(
-		root, runtime,
-		Vector2(20, 512),
-		"lore_05_sanctuary",
-		"O Limiar do Santuário",
-		"Todo fragmento lunar conduz a este altar. Além das brasas repousa o coração do eclipse, onde o Primeiro Ceifador mantém a noite presa."
-	)
-	_add_lore_shrine(
-		root, runtime,
-		Vector2(440, 384),
-		"lore_06_veil_heart",
-		"O Propósito do Desvelar",
-		"Romper o Véu não apaga a escuridão — devolve ao mundo o direito de ver. Empunhe sua luz e liberte a alvorada."
-	)
-
-	# --- Rising Crimson Sanctuary Embers ---
-	runtime.ambient_emitter = _create_ambient_particles(
-		root,
-		36,
-		Color(1.0, 0.46, 0.28, 0.92),
-		Vector2(14.0, -34.0),
-		18.0,
-		42.0,
-		3.0
-	)
-
-	# --- Cinematic Vignette (Sanctuary Crimson-Violet) ---
-	runtime.vignette_material = _mount_vignette(level, Color(0.14, 0.03, 0.06, 1.0), 0.46)
 
 
 # ==============================================================================
@@ -916,45 +733,6 @@ static func _create_ambient_particles(
 
 	parent.add_child(particles)
 	return particles
-
-
-static func _spawn_fase3_coins(parent: Node2D) -> void:
-	if not ResourceLoader.exists(COIN_SCENE_PATH):
-		return
-	var packed: PackedScene = load(COIN_SCENE_PATH) as PackedScene
-	if packed == null:
-		return
-
-	var gs: Node = _get_autoload(parent, "GameState")
-	var coin_positions: Array[Vector2] = [
-		Vector2(224.0, 408.0),
-		Vector2(400.0, 342.0),
-		Vector2(576.0, 408.0),
-	]
-
-	var container := Node2D.new()
-	container.name = "SanctuaryCoins"
-	parent.add_child(container)
-
-	for i: int in range(coin_positions.size()):
-		var coin_id: String = "fase_3_sanctuary_coin_%d" % (i + 1)
-		if is_instance_valid(gs) and gs.has_method("is_coin_collected") and bool(gs.call("is_coin_collected", coin_id)):
-			continue
-		var coin: Node = packed.instantiate()
-		if coin is Node2D:
-			var c2d: Node2D = coin as Node2D
-			c2d.name = "SanctuaryCoin%d" % (i + 1)
-			c2d.position = coin_positions[i]
-			c2d.z_index = 1
-			if "coin_id" in c2d:
-				c2d.set("coin_id", coin_id)
-			var halo := PointLight2D.new()
-			halo.texture = _get_radial_light_texture(parent, 64)
-			halo.color = Color(0.75, 0.88, 1.0, 1.0)
-			halo.energy = 0.55
-			halo.texture_scale = 1.4
-			c2d.add_child(halo)
-			container.add_child(c2d)
 
 
 static func _mount_vignette(level: Node2D, biome_tint: Color, strength: float) -> ShaderMaterial:

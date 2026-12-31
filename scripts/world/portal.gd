@@ -1,6 +1,10 @@
 class_name Portal
 extends Node2D
 
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+
+static var _cached_prompt_font: Font = null
+
 @export_file("*.tscn") var next_scene_path: String = "res://scenes/levels/Fase2.tscn"
 
 @onready var portal_animation: AnimatedSprite2D = $PortalAnimation
@@ -9,12 +13,42 @@ extends Node2D
 var _player_in_range: bool = false
 var _is_transitioning: bool = false
 var _prompt_tween: Tween = null
+var _prompt_label: Label = null
 
 
 func _ready() -> void:
 	if is_instance_valid(key_prompt):
 		key_prompt.visible = false
 		key_prompt.modulate.a = 0.0
+	_build_prompt_label()
+
+
+func _build_prompt_label() -> void:
+	if _cached_prompt_font == null and ResourceLoader.exists(FONT_PIXEL_PATH):
+		_cached_prompt_font = load(FONT_PIXEL_PATH) as Font
+
+	_prompt_label = Label.new()
+	_prompt_label.name = "InteractPrompt"
+	_prompt_label.text = "[E]"
+	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if _cached_prompt_font != null:
+		_prompt_label.add_theme_font_override("font", _cached_prompt_font)
+	_prompt_label.add_theme_font_size_override("font_size", 14)
+	_prompt_label.add_theme_color_override("font_color", Color(0.92, 0.85, 0.70, 0.96))
+	_prompt_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04, 0.95))
+	_prompt_label.add_theme_constant_override("outline_size", 3)
+	_prompt_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.01, 0.02, 0.78))
+	_prompt_label.add_theme_constant_override("shadow_offset_x", 1)
+	_prompt_label.add_theme_constant_override("shadow_offset_y", 2)
+	_prompt_label.size = Vector2(96.0, 24.0)
+	_prompt_label.position = Vector2(-48.0, -78.0)
+	_prompt_label.z_index = 25
+	_prompt_label.visible = false
+	_prompt_label.modulate.a = 0.0
+	add_child(_prompt_label)
 
 
 func _process(_delta: float) -> void:
@@ -93,21 +127,24 @@ func _start_transition() -> void:
 
 
 func _set_prompt_visible(show_prompt: bool) -> void:
-	if not is_instance_valid(key_prompt):
+	if is_instance_valid(key_prompt):
+		key_prompt.visible = false
+		key_prompt.modulate.a = 0.0
+	if not is_instance_valid(_prompt_label):
 		return
 	if _prompt_tween != null and _prompt_tween.is_running():
 		_prompt_tween.kill()
 
 	if show_prompt:
-		key_prompt.visible = true
+		_prompt_label.visible = true
 
 	_prompt_tween = create_tween()
 	_prompt_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_prompt_tween.tween_property(key_prompt, "modulate:a", 1.0 if show_prompt else 0.0, 0.25)
+	_prompt_tween.tween_property(_prompt_label, "modulate:a", 1.0 if show_prompt else 0.0, 0.25)
 	if not show_prompt:
 		_prompt_tween.tween_callback(func() -> void:
-			if is_instance_valid(key_prompt):
-				key_prompt.visible = false
+			if is_instance_valid(_prompt_label):
+				_prompt_label.visible = false
 		)
 
 

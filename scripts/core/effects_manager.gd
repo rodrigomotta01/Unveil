@@ -41,6 +41,9 @@ var _radial_light_cache: Dictionary = {}
 var _particle_fade_gradient: Gradient = null
 var _floating_text_font: Font = null
 var _shield_break_texture: Texture2D = null
+var _slash_arc_texture: Texture2D = null
+var _shockwave_ring_texture: Texture2D = null
+var _additive_material: CanvasItemMaterial = null
 
 
 func _ready() -> void:
@@ -53,7 +56,19 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	cancel_hitstop()
 	reset_shake()
-	ContactShadow.clear_cache()
+	_radial_light_cache.clear()
+	_particle_fade_gradient = null
+	_floating_text_font = null
+	_shield_break_texture = null
+	_slash_arc_texture = null
+	_shockwave_ring_texture = null
+	_additive_material = null
+	_safe_clear_static_cache("res://scripts/core/contact_shadow.gd", "clear_cache")
+	_safe_clear_static_cache("res://scripts/player/flashlight_dummy.gd", "clear_caches")
+	_safe_clear_static_cache("res://scripts/ui/theme_factory.gd", "clear_caches")
+	_safe_clear_static_cache("res://scripts/world/level_decorator.gd", "clear_caches")
+	_safe_clear_static_cache("res://scripts/world/fase2_decor.gd", "clear_caches")
+	_safe_clear_static_cache("res://scripts/world/fase3_decor.gd", "clear_caches")
 
 
 func _process(delta: float) -> void:
@@ -202,7 +217,9 @@ func spawn_burst_particles(
 	count: int = 12,
 	speed: float = 130.0,
 	gravity: float = 280.0,
-	size: float = 3.0
+	size: float = 3.0,
+	direction: Vector2 = Vector2.ZERO,
+	spread: float = 180.0
 ) -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null:
@@ -219,8 +236,8 @@ func spawn_burst_particles(
 	particles.explosiveness = 0.92
 	particles.amount = maxi(1, count)
 	particles.lifetime = 0.42
-	particles.direction = Vector2(0.0, -1.0)
-	particles.spread = 180.0
+	particles.direction = direction.normalized() if direction.length_squared() > 0.0001 else Vector2(0.0, -1.0)
+	particles.spread = clampf(spread, 0.0, 180.0)
 	particles.gravity = Vector2(0.0, gravity)
 	particles.initial_velocity_min = speed * 0.45
 	particles.initial_velocity_max = speed
@@ -243,6 +260,68 @@ func spawn_burst_particles(
 		if is_instance_valid(particles):
 			particles.queue_free()
 	)
+
+
+## Spawns a crisp additive pixel-art crescent sword slash arc that flashes and fades in 0.14s.
+func spawn_sword_slash_arc(world_pos: Vector2, facing_dir: float) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	var dir_sign: float = -1.0 if facing_dir < 0.0 else 1.0
+	var sprite := Sprite2D.new()
+	sprite.name = "SwordSlashArc"
+	sprite.texture = _get_slash_arc_texture()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.material = _get_additive_material()
+	sprite.flip_h = dir_sign < 0.0
+	sprite.global_position = world_pos
+	sprite.z_index = 115
+	sprite.scale = Vector2(0.78, 0.78)
+	sprite.modulate = Color(1.25, 1.32, 1.45, 0.96)
+	parent_node.add_child(sprite)
+
+	var tw: Tween = sprite.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(sprite, "scale", Vector2(1.28, 1.16), 0.14) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite, "global_position:x", world_pos.x + dir_sign * 10.0, 0.14) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite, "modulate:a", 0.0, 0.10).set_delay(0.04) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(sprite.queue_free)
+
+
+## Spawns an expanding additive pixel-art shockwave ring for Boss Phase II & arena seals.
+func spawn_shockwave_ring(world_pos: Vector2, color: Color = Color(0.95, 0.25, 0.35, 0.85)) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	var sprite := Sprite2D.new()
+	sprite.name = "ShockwaveRing"
+	sprite.texture = _get_shockwave_ring_texture()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.material = _get_additive_material()
+	sprite.global_position = world_pos
+	sprite.z_index = 118
+	sprite.scale = Vector2(0.35, 0.35)
+	sprite.modulate = color
+	parent_node.add_child(sprite)
+
+	var tw: Tween = sprite.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(sprite, "scale", Vector2(3.6, 3.6), 0.38) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(sprite, "modulate:a", 0.0, 0.30).set_delay(0.08) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(sprite.queue_free)
 
 
 ## Spawns pixel-art shield-break / shield-hit VFX using vfx_shield_break.png (4 frames, 48x48 each)
@@ -550,3 +629,91 @@ func _restore_camera_offset() -> void:
 		_shaken_camera.offset -= _applied_shake_offset
 	_applied_shake_offset = Vector2.ZERO
 	_shaken_camera = null
+
+
+func _get_additive_material() -> CanvasItemMaterial:
+	if _additive_material == null:
+		_additive_material = CanvasItemMaterial.new()
+		_additive_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return _additive_material
+
+
+func _get_slash_arc_texture() -> Texture2D:
+	if _slash_arc_texture != null:
+		return _slash_arc_texture
+
+	const TEX_W: int = 44
+	const TEX_H: int = 44
+	var img := Image.create(TEX_W, TEX_H, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	# Crisp right-facing pixel-art crescent blade arc.
+	var outer_center := Vector2(15.0, 22.0)
+	var inner_center := Vector2(10.5, 22.0)
+	var outer_radius: float = 20.5
+	var inner_radius: float = 17.0
+
+	for y: int in range(TEX_H):
+		for x: int in range(TEX_W):
+			var p := Vector2(float(x) + 0.5, float(y) + 0.5)
+			var rel: Vector2 = p - outer_center
+			if rel.x < -3.0:
+				continue
+			var d_outer: float = p.distance_to(outer_center)
+			var d_inner: float = p.distance_to(inner_center)
+			if d_outer <= outer_radius and d_inner >= inner_radius:
+				var angle: float = absf(atan2(rel.y, maxf(rel.x, 0.001)))
+				var tip_fade: float = clampf(1.0 - maxf(0.0, angle - 0.85) / 0.55, 0.0, 1.0)
+				if tip_fade <= 0.05:
+					continue
+				var edge_t: float = clampf((outer_radius - d_outer) / 4.2, 0.0, 1.0)
+				var pixel_color: Color
+				if edge_t < 0.42:
+					pixel_color = Color(0.96, 0.99, 1.0, tip_fade)
+				elif edge_t < 0.78:
+					pixel_color = Color(0.74, 0.90, 1.0, tip_fade * 0.85)
+				else:
+					pixel_color = Color(0.45, 0.72, 0.96, tip_fade * 0.45)
+				img.set_pixel(x, y, pixel_color)
+
+	_slash_arc_texture = ImageTexture.create_from_image(img)
+	return _slash_arc_texture
+
+
+func _get_shockwave_ring_texture() -> Texture2D:
+	if _shockwave_ring_texture != null:
+		return _shockwave_ring_texture
+
+	const TEX_SIZE: int = 64
+	var img := Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	var center := Vector2(float(TEX_SIZE) * 0.5, float(TEX_SIZE) * 0.5)
+	var ring_radius: float = 26.0
+
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var d: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(center)
+			var delta: float = absf(d - ring_radius)
+			if delta <= 1.0:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 1.0))
+			elif delta <= 2.2:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 0.62))
+			elif delta <= 3.4:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 0.24))
+
+	_shockwave_ring_texture = ImageTexture.create_from_image(img)
+	return _shockwave_ring_texture
+
+
+func _safe_clear_static_cache(script_path: String, method_name: String) -> void:
+	if not ResourceLoader.has_cached(script_path):
+		return
+	var script_res: Script = ResourceLoader.load(script_path) as Script
+	if script_res == null:
+		return
+	for method_info: Dictionary in script_res.get_script_method_list():
+		if String(method_info.get("name", "")) == method_name:
+			script_res.call(method_name)
+			return
+

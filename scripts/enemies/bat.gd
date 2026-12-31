@@ -58,6 +58,7 @@ var _stunned_by_light: bool = false
 var _state_timer: float = 0.0
 var _attack_timer: float = 0.0
 var _knockback_timer: float = 0.0
+var _hurt_failsafe_timer: float = 0.0
 var _bob_time: float = 0.0
 var _stagger_wobble: float = 0.0
 var _dealt_swoop_damage: bool = false
@@ -98,13 +99,13 @@ func _setup_light_armor() -> void:
 func _on_light_armor_lit_changed(is_lit: bool) -> void:
 	if state == State.DEAD:
 		return
-	_stunned_by_light = is_lit and (_light_armor != null and _light_armor.full_stun_under_light)
+	_stunned_by_light = _light_armor != null and _light_armor.is_fully_stunned()
 	if is_lit and state == State.SLEEP:
 		_wake_up()
 	if _stunned_by_light and state in [State.TELEGRAPH, State.SWOOP]:
 		_reset_visuals()
 		_enter_state(State.CHASE)
-	anim_sprite.speed_scale = 1.85 if is_lit else 1.0
+	anim_sprite.speed_scale = 1.85 if _stunned_by_light else 1.0
 
 
 func _on_light_armor_broken() -> void:
@@ -156,6 +157,9 @@ func _physics_process(delta: float) -> void:
 			_process_stagger(delta)
 		State.HURT:
 			velocity = velocity.move_toward(Vector2.ZERO, 620.0 * delta)
+			_hurt_failsafe_timer -= delta
+			if _hurt_failsafe_timer <= 0.0:
+				_enter_state(State.CHASE)
 
 	move_and_slide()
 
@@ -200,6 +204,7 @@ func _enter_state(new_state: State, duration: float = 0.0) -> void:
 			_play_anim("Hurt", 0.35)
 		State.HURT:
 			is_hurt = true
+			_hurt_failsafe_timer = 0.55
 			_play_anim("Hurt")
 		State.DEAD:
 			is_dead = true

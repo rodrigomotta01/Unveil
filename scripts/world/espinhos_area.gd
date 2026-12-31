@@ -28,12 +28,17 @@ func _on_body_entered(body: Node2D) -> void:
 			return
 		if body.get("is_dead") == true:
 			return
+		if body.get("_dash_timer") != null and float(body.get("_dash_timer")) > 0.0:
+			return
+		var was_invencivel: bool = body.get("invencivel") == true
+		if was_invencivel:
+			return
 
 		_player_atingido = true
 		body.damage(global_position)
 
-		# So reposiciona se o dano nao matou o player
-		if not body.is_dead:
+		# So reposiciona se o dano nao matou o player e ele nao estava invencivel
+		if not body.is_dead and not was_invencivel:
 			var tree := get_tree()
 			if tree == null:
 				_player_atingido = false

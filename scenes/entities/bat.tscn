@@ -395,7 +395,7 @@ animations = [{
 }],
 "loop": false,
 "name": &"Wake up",
-"speed": 10.0
+"speed": 16.0
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_5fn3r"]

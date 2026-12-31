@@ -381,6 +381,7 @@ func _on_menu_pressed() -> void:
 	_is_open = false
 	_options_open = false
 	root_control.visible = false
+	GameState.save_progress()
 	GameState.return_to_menu()
 
 

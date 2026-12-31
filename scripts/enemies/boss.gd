@@ -98,7 +98,7 @@ var _knockback_timer: float = 0.0
 var _hurt_invuln_timer: float = 0.0
 var _stagger_wobble: float = 0.0
 var _afterimage_timer: float = 0.0
-var _phase2_particle_timer: float = 0.0
+var _phase_2_pending: bool = false
 
 var _dash_direction: Vector2 = Vector2.RIGHT
 var _dash_target_pos: Vector2 = Vector2.ZERO
@@ -112,6 +112,7 @@ var _base_sprite_pos: Vector2 = Vector2.ZERO
 
 var _aim_line: Line2D = null
 var _phase2_aura_light: PointLight2D = null
+var _phase2_aura_particles: CPUParticles2D = null
 var _contact_shadow: ContactShadow = null
 
 @onready var anim_sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -183,6 +184,24 @@ func _setup_visual_helpers() -> void:
 	_phase2_aura_light.enabled = true
 	add_child(_phase2_aura_light)
 
+	_phase2_aura_particles = CPUParticles2D.new()
+	_phase2_aura_particles.name = "Phase2AuraParticles"
+	_phase2_aura_particles.emitting = false
+	_phase2_aura_particles.amount = 14
+	_phase2_aura_particles.lifetime = 0.65
+	_phase2_aura_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_phase2_aura_particles.emission_rect_extents = Vector2(28.0, 30.0)
+	_phase2_aura_particles.direction = Vector2(0.0, -1.0)
+	_phase2_aura_particles.spread = 45.0
+	_phase2_aura_particles.gravity = Vector2(0.0, -60.0)
+	_phase2_aura_particles.initial_velocity_min = 25.0
+	_phase2_aura_particles.initial_velocity_max = 55.0
+	_phase2_aura_particles.scale_amount_min = 1.8
+	_phase2_aura_particles.scale_amount_max = 3.2
+	_phase2_aura_particles.color = Color(0.92, 0.20, 0.34, 0.78)
+	_phase2_aura_particles.z_index = -1
+	add_child(_phase2_aura_particles)
+
 
 func set_arena_bounds(bounds: Rect2) -> void:
 	_arena_bounds = bounds
@@ -234,6 +253,7 @@ func reset_boss() -> void:
 	_soul_reinforce_timer = soul_reinforce_cooldown
 	_channel_disruption = 0.0
 	_stagger_wobble = 0.0
+	_phase_2_pending = false
 
 	if is_instance_valid(_aim_line):
 		_aim_line.visible = false
@@ -242,6 +262,10 @@ func reset_boss() -> void:
 		_phase2_aura_light.energy = 0.95
 		_phase2_aura_light.texture_scale = 1.65
 		_phase2_aura_light.enabled = true
+	if is_instance_valid(_phase2_aura_particles):
+		_phase2_aura_particles.emitting = false
+	if AudioManager.has_method("set_music_pitch"):
+		AudioManager.call("set_music_pitch", 1.0)
 	if is_instance_valid(hitbox_ataque_shape):
 		hitbox_ataque_shape.set_deferred("disabled", true)
 	if is_instance_valid(_light_armor):
@@ -652,7 +676,11 @@ func _process_stagger(delta: float) -> void:
 		anim_sprite.modulate = Color(1.28, 1.15, 0.72, 1.0)
 
 	if _state_timer <= 0.0:
-		_enter_state(State.CHASE)
+		if _phase_2_pending and phase == 1:
+			_phase_2_pending = false
+			_trigger_phase_2()
+		else:
+			_enter_state(State.CHASE)
 
 
 func _process_recover(delta: float) -> void:
@@ -666,12 +694,18 @@ func _trigger_phase_2() -> void:
 	if phase >= 2:
 		return
 	phase = 2
+	_phase_2_pending = false
 	souls_summoned = true
 	phase_changed.emit(2)
 
 	AudioManager.play_sfx("boss_roar", 2.0, 0.03)
+	if AudioManager.has_method("set_music_pitch"):
+		AudioManager.call("set_music_pitch", 1.05)
+	EffectsManager.hitstop(0.075, 0.08)
 	EffectsManager.shake(0.65, 0.45)
 	EffectsManager.flash_screen(Color(0.55, 0.08, 0.2, 0.35), 0.35)
+	if EffectsManager.has_method("spawn_shockwave_ring"):
+		EffectsManager.call("spawn_shockwave_ring", global_position, Color(0.95, 0.22, 0.38, 0.9), 220.0, 0.45)
 	GameState.emit_toast("GUARDIÃO DO VÉU", "Fase II — Fúria do Véu Despertada!", Color(0.95, 0.32, 0.42))
 	EffectsManager.spawn_burst_particles(global_position, Color(0.95, 0.18, 0.34, 1.0), 36, 240.0, 120.0, 4.4)
 
@@ -680,6 +714,8 @@ func _trigger_phase_2() -> void:
 		_phase2_aura_light.texture_scale = 2.1
 		_phase2_aura_light.energy = 1.55
 		_phase2_aura_light.enabled = true
+	if is_instance_valid(_phase2_aura_particles):
+		_phase2_aura_particles.emitting = true
 	if is_instance_valid(_light_armor):
 		_light_armor.set_base_modulate(_get_phase_sprite_tint())
 
@@ -696,7 +732,7 @@ func _spawn_souls(count: int) -> void:
 	for offset: Vector2 in offsets:
 		if spawned >= count:
 			break
-		if _count_active_souls() >= max_active_souls + 1:
+		if _count_active_souls() >= max_active_souls:
 			break
 		var soul := soul_scene.instantiate() as Node2D
 		var spawn_pos: Vector2 = global_position + offset
@@ -709,22 +745,10 @@ func _spawn_souls(count: int) -> void:
 		spawned += 1
 
 
-func _update_phase2_ambient_fx(delta: float) -> void:
+func _update_phase2_ambient_fx(_delta: float) -> void:
 	if is_instance_valid(_phase2_aura_light) and _phase2_aura_light.enabled:
 		var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
 		_phase2_aura_light.energy = 0.95 + pulse * 0.45
-
-	_phase2_particle_timer -= delta
-	if _phase2_particle_timer <= 0.0:
-		_phase2_particle_timer = 0.24
-		EffectsManager.spawn_burst_particles(
-			global_position + Vector2(randf_range(-28.0, 28.0), randf_range(-34.0, 24.0)),
-			Color(0.92, 0.20, 0.34, 0.78),
-			2,
-			55.0,
-			-60.0,
-			2.4
-		)
 
 
 func _lock_dash_target() -> void:
@@ -865,10 +889,13 @@ func damage(amount: int = 1, damage_source_position: Vector2 = Vector2.ZERO) -> 
 		die()
 		return
 
-	# Trigger Phase 2 at <= 55% HP
+	# Trigger Phase 2 at <= 55% HP (defer while staggered so player keeps their punish window)
 	if phase == 1 and current_health <= int(ceil(float(max_health) * PHASE_2_HP_RATIO)):
-		_trigger_phase_2()
-		return
+		if state == State.STAGGER:
+			_phase_2_pending = true
+		else:
+			_trigger_phase_2()
+			return
 
 	# Light arena-clamped knockback when not mid-charge/transition
 	if damage_source_position != Vector2.ZERO and state not in [State.DASH_CHARGE, State.PHASE_TRANSITION, State.RECHARGE_CHANNEL]:
@@ -895,6 +922,8 @@ func die() -> void:
 
 	GameState.register_enemy_defeated(10)
 	AudioManager.play_sfx("boss_death")
+	if AudioManager.has_method("set_music_pitch"):
+		AudioManager.call("set_music_pitch", 1.0)
 	EffectsManager.hitstop(0.08, 0.06)
 	EffectsManager.shake(0.70, 0.55)
 	EffectsManager.flash_screen(Color(0.85, 0.92, 1.0, 0.35), 0.35)
@@ -904,6 +933,8 @@ func die() -> void:
 
 	if is_instance_valid(_phase2_aura_light):
 		_phase2_aura_light.enabled = false
+	if is_instance_valid(_phase2_aura_particles):
+		_phase2_aura_particles.emitting = false
 	if is_instance_valid(_aim_line):
 		_aim_line.visible = false
 	hitbox_ataque_shape.set_deferred("disabled", true)
@@ -952,10 +983,11 @@ func _on_hitbox_ataque_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and body.has_method("damage"):
 		var f: int = anim_sprite.frame
 		var in_first: bool = (f == 2 or f == 3)
+		var in_second: bool = (f == 9 or f == 10)
 		if in_first and not _melee_first_hit_dealt:
 			_melee_first_hit_dealt = true
 			body.damage(global_position)
-		elif not in_first and not _melee_second_hit_dealt:
+		elif in_second and not _melee_second_hit_dealt:
 			_melee_second_hit_dealt = true
 			body.damage(global_position)
 
