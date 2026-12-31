@@ -193,6 +193,11 @@ static func decorate(level: Node2D) -> void:
 		return
 
 	_mount_sanctuary_parallax_bg(level)
+	PixelNormalHelper.apply_to_tilemaps(
+		level,
+		"res://assets/sprites/environment/Tiles_Fase3_Sanctuary.png",
+		"res://assets/sprites/environment/Tiles_Fase3_Sanctuary_n.png"
+	)
 
 	var root := Node2D.new()
 	root.name = "LevelDecorations"

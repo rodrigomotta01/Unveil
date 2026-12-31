@@ -52,9 +52,7 @@ func _exit_tree() -> void:
 
 
 func _setup_boss_gate() -> void:
-	if not ResourceLoader.exists(BOSS_GATE_TEXTURE_PATH):
-		return
-	var tex: Texture2D = load(BOSS_GATE_TEXTURE_PATH) as Texture2D
+	var tex: Texture2D = PixelNormalHelper.make_lit_texture(BOSS_GATE_TEXTURE_PATH, "res://assets/sprites/environment/boss_gate_pixel_n.png")
 	if tex == null:
 		return
 

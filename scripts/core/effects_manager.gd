@@ -69,6 +69,7 @@ func _exit_tree() -> void:
 	_parry_star_texture = null
 	_additive_material = null
 	_safe_clear_static_cache("res://scripts/core/contact_shadow.gd", "clear_cache")
+	_safe_clear_static_cache("res://scripts/core/pixel_normal_helper.gd", "clear_caches")
 	_safe_clear_static_cache("res://scripts/player/flashlight_dummy.gd", "clear_caches")
 	_safe_clear_static_cache("res://scripts/ui/theme_factory.gd", "clear_caches")
 	_safe_clear_static_cache("res://scripts/world/level_decorator.gd", "clear_caches")

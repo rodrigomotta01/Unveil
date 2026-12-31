@@ -192,6 +192,9 @@ func _build_visuals() -> void:
 	else:
 		_altar_sprite.texture = load(TEX_ALTAR_PIXEL_PATH) as Texture2D
 	_altar_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var lit_altar := PixelNormalHelper.make_lit_texture(TEX_ALTAR_PIXEL_PATH, "res://assets/sprites/environment/altar_lore_pixel_n.png")
+	if lit_altar != null:
+		_altar_sprite.texture = lit_altar
 	_altar_sprite.centered = true
 	_altar_sprite.offset = Vector2(0.0, -40.0)
 	add_child(_altar_sprite)

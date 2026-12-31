@@ -132,6 +132,12 @@ func _ready() -> void:
 	_base_collision_mask = collision_mask
 	if is_instance_valid(animated_sprite_2d):
 		_sprite_base_scale = animated_sprite_2d.scale
+		PixelNormalHelper.apply_to_sprite_frames(animated_sprite_2d, {
+			"res://assets/sprites/character/idle.png": "res://assets/sprites/character/idle_n.png",
+			"res://assets/sprites/character/running.png": "res://assets/sprites/character/running_n.png",
+			"res://assets/sprites/character/jump.png": "res://assets/sprites/character/jump_n.png",
+			"res://assets/sprites/character/sword_light_sheet.png": "res://assets/sprites/character/sword_light_sheet_n.png",
+		})
 	if is_instance_valid(shadow):
 		_shadow_base_scale = shadow.scale
 		shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

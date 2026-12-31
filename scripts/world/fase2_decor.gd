@@ -181,6 +181,11 @@ static func decorate(level: Node2D) -> void:
 		return
 
 	_mount_ruins_parallax_layers(level)
+	PixelNormalHelper.apply_to_tilemaps(
+		level,
+		"res://assets/sprites/environment/Tiles_Fase2_Ruins.png",
+		"res://assets/sprites/environment/Tiles_Fase2_Ruins_n.png"
+	)
 
 	var root := Node2D.new()
 	root.name = "LevelDecorations"
