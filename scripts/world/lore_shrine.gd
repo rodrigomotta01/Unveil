@@ -9,7 +9,7 @@ const PLAQUE_LAYER_NAME: String = "ActiveLorePlaque"
 const PLAQUE_DURATION: float = 6.8
 
 const FONT_PIRATA_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/DotGothic16-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 const TEX_DARK_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/panel_dark_filigree.png"
 const TEX_DIVIDER_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/divider_filigree.png"
 const TEX_ICON_LORE_PATH: String = "res://assets/sprites/ui/gothic/icon_lore.png"

@@ -8,10 +8,10 @@ extends RefCounted
 ## and chiseled serif typography). Zero neon accents, zero SaaS rounded cards.
 
 const FONT_TITLE_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_BODY_PATH: String = "res://assets/fonts/DotGothic16-Regular.ttf"
-const FONT_ITALIC_PATH: String = "res://assets/fonts/DotGothic16-Regular.ttf"
+const FONT_BODY_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
+const FONT_ITALIC_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 const FONT_DISPLAY_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/DotGothic16-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 const FONT_MEDIEVAL_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
 const GOTHIC_UI_DIR: String = "res://assets/sprites/ui/gothic/"
 
@@ -282,6 +282,9 @@ static func apply_iron_button(btn: Button, primary: bool = false) -> void:
 	var ui_font: Font = font_body()
 	if ui_font != null:
 		btn.add_theme_font_override("font", ui_font)
+	btn.add_theme_font_size_override("font_size", 22)
+	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.06, 0.95))
+	btn.add_theme_constant_override("outline_size", 2)
 
 	var normal_mod: Color = Color(1.06, 1.03, 0.96, 1.0) if primary else Color.WHITE
 	var normal_sb: StyleBoxTexture = make_button_style("btn_gk_normal.png", 16.0, 7.0, normal_mod)

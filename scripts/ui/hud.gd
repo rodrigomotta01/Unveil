@@ -8,7 +8,7 @@ extends CanvasLayer
 ## counters, ceremonial gold-ruled area banners, and an ornate boss health bar.
 
 const FONT_PIRATA_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/DotGothic16-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 
 const TEX_PORTRAIT_FRAME_PATH: String = "res://assets/sprites/ui/gothic/hud_ornate_portrait.png"
 const TEX_HP_FRAME_PATH: String = "res://assets/sprites/ui/gothic/hud_bar_hp_frame.png"

@@ -6,7 +6,7 @@ extends CanvasLayer
 ## and presents 3 hand-inked cream parchment tarot cards with woodcut illustrations.
 
 const FONT_PIRATA_PATH: String = "res://assets/fonts/Jacquard24-Regular.ttf"
-const FONT_PIXEL_PATH: String = "res://assets/fonts/DotGothic16-Regular.ttf"
+const FONT_PIXEL_PATH: String = "res://assets/fonts/Jersey20-Regular.ttf"
 
 const TEX_CARD_TAROT_PATH: String = "res://assets/sprites/ui/gothic/card_dark_pixel.png"
 const TEX_PANEL_FILIGREE_PATH: String = "res://assets/sprites/ui/gothic/panel_dark_filigree.png"
