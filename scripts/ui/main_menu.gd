@@ -453,27 +453,47 @@ func _setup_pixel_clouds() -> void:
 	elif is_instance_valid(backdrop_rect):
 		move_child(_clouds_root, backdrop_rect.get_index() + 1)
 
-	# Two parallax Gustave Doré stipple pixel-art cloud bands (exact 2x scale of 640x200)
+	# Four parallax Gustave Doré stipple pixel-art cloud bands spanning the full 1280x720 screen
 	var configs: Array[Dictionary] = [
 		{
-			"name": "UpperRenaissanceClouds",
+			"name": "UpperSkyClouds",
 			"tile_w": 1280.0,
 			"tile_h": 400.0,
-			"y": -56.0,
+			"y": -64.0,
 			"speed": 14.0,
 			"offset_x": 0.0,
 			"flip_h": false,
-			"modulate": Color(0.95, 0.97, 1.0, 0.82),
+			"modulate": Color(0.95, 0.97, 1.0, 0.78),
 		},
 		{
-			"name": "MidRenaissanceClouds",
+			"name": "MidUpperClouds",
 			"tile_w": 1280.0,
 			"tile_h": 400.0,
-			"y": 18.0,
-			"speed": 24.0,
+			"y": 100.0,
+			"speed": 22.0,
 			"offset_x": 540.0,
 			"flip_h": true,
-			"modulate": Color(0.82, 0.88, 1.0, 0.46),
+			"modulate": Color(0.84, 0.90, 1.0, 0.50),
+		},
+		{
+			"name": "MidLowerClouds",
+			"tile_w": 1280.0,
+			"tile_h": 400.0,
+			"y": 265.0,
+			"speed": 30.0,
+			"offset_x": 240.0,
+			"flip_h": false,
+			"modulate": Color(0.76, 0.84, 0.98, 0.42),
+		},
+		{
+			"name": "LowerMistClouds",
+			"tile_w": 1280.0,
+			"tile_h": 400.0,
+			"y": 420.0,
+			"speed": 40.0,
+			"offset_x": 860.0,
+			"flip_h": true,
+			"modulate": Color(0.72, 0.80, 0.96, 0.36),
 		},
 	]
 
