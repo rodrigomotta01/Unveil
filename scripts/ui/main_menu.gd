@@ -453,27 +453,27 @@ func _setup_pixel_clouds() -> void:
 	elif is_instance_valid(backdrop_rect):
 		move_child(_clouds_root, backdrop_rect.get_index() + 1)
 
-	# Two parallax Renaissance chiaroscuro pixel-art cloud bands drifting across the moonlit sky
+	# Two parallax Gustave Doré stipple pixel-art cloud bands (exact 2x scale of 640x200)
 	var configs: Array[Dictionary] = [
 		{
 			"name": "UpperRenaissanceClouds",
 			"tile_w": 1280.0,
-			"tile_h": 340.0,
-			"y": -18.0,
-			"speed": 18.0,
+			"tile_h": 400.0,
+			"y": -56.0,
+			"speed": 14.0,
 			"offset_x": 0.0,
 			"flip_h": false,
-			"modulate": Color(0.96, 0.98, 1.0, 0.78),
+			"modulate": Color(0.95, 0.97, 1.0, 0.82),
 		},
 		{
 			"name": "MidRenaissanceClouds",
-			"tile_w": 1440.0,
-			"tile_h": 360.0,
-			"y": 62.0,
-			"speed": 30.0,
-			"offset_x": 580.0,
+			"tile_w": 1280.0,
+			"tile_h": 400.0,
+			"y": 18.0,
+			"speed": 24.0,
+			"offset_x": 540.0,
 			"flip_h": true,
-			"modulate": Color(0.84, 0.89, 1.0, 0.50),
+			"modulate": Color(0.82, 0.88, 1.0, 0.46),
 		},
 	]
 
