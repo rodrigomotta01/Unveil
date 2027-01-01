@@ -146,6 +146,7 @@ func _activate_checkpoint() -> void:
 
 	var player_sprite := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if is_instance_valid(player_sprite):
+		player_sprite.speed_scale = 1.0
 		player_sprite.play("Pray")
 		await player_sprite.animation_finished
 
@@ -154,11 +155,13 @@ func _activate_checkpoint() -> void:
 			player.is_praying = false
 		return
 
-	if is_instance_valid(player):
-		player.is_praying = false
-		if player.get("is_dead") == true:
-			_interacting = false
-			return
+	if not is_instance_valid(player) or not bool(player.get("is_praying")) or player.get("is_dead") == true:
+		if is_instance_valid(player):
+			player.is_praying = false
+		_interacting = false
+		return
+
+	player.is_praying = false
 
 	var current_tree := get_tree()
 	if current_tree != null:

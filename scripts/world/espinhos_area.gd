@@ -5,13 +5,24 @@ extends Area2D
 
 # Evita multiplos danos em areas sobrepostas apenas para o Player
 var _player_atingido: bool = false
+var _overlapping_player: Node2D = null
 
 
 func _ready() -> void:
+	set_physics_process(false)
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
+
+
+func _physics_process(_delta: float) -> void:
+	if not is_instance_valid(_overlapping_player):
+		_overlapping_player = null
+		set_physics_process(false)
+		return
+	if not _player_atingido:
+		_try_damage_player(_overlapping_player)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -24,43 +35,49 @@ func _on_body_entered(body: Node2D) -> void:
 
 	# CASO 2: Se for o Player
 	if body.is_in_group("player") and body.has_method("damage"):
-		if _player_atingido:
-			return
-		if body.get("is_dead") == true:
-			return
-		if body.get("_dash_timer") != null and float(body.get("_dash_timer")) > 0.0:
-			return
-		var was_invencivel: bool = body.get("invencivel") == true
-		if was_invencivel:
-			return
+		_overlapping_player = body
+		set_physics_process(true)
+		_try_damage_player(body)
 
-		_player_atingido = true
-		body.damage(global_position)
 
-		# So reposiciona se o dano nao matou o player e ele nao estava invencivel
-		if not body.is_dead and not was_invencivel:
-			var tree := get_tree()
-			if tree == null:
-				_player_atingido = false
-				return
-			await tree.create_timer(0.15).timeout
-			if not is_inside_tree() or not is_instance_valid(self):
-				return
-			if not is_instance_valid(body) or body.is_dead:
-				_player_atingido = false
-				return
+func _try_damage_player(body: Node2D) -> void:
+	if _player_atingido or not is_instance_valid(body):
+		return
+	if body.get("is_dead") == true:
+		return
+	if body.get("_dash_timer") != null and float(body.get("_dash_timer")) > 0.0:
+		return
+	var was_invencivel: bool = body.get("invencivel") == true
+	if was_invencivel:
+		return
 
-			var safe_pos: Variant = _resolve_safe_respawn_position()
-			if safe_pos is Vector2:
-				if body.has_method("respawn_at"):
-					body.respawn_at(safe_pos as Vector2, false)
-				else:
-					body.global_position = safe_pos as Vector2
-					body.velocity = Vector2.ZERO
+	_player_atingido = true
+	body.damage(global_position)
 
+	# So reposiciona se o dano nao matou o player e ele nao estava invencivel
+	if not body.is_dead and not was_invencivel:
+		var tree := get_tree()
+		if tree == null:
 			_player_atingido = false
-		else:
+			return
+		await tree.create_timer(0.15).timeout
+		if not is_inside_tree() or not is_instance_valid(self):
+			return
+		if not is_instance_valid(body) or body.is_dead:
 			_player_atingido = false
+			return
+
+		var safe_pos: Variant = _resolve_safe_respawn_position()
+		if safe_pos is Vector2:
+			if body.has_method("respawn_at"):
+				body.respawn_at(safe_pos as Vector2, false)
+			else:
+				body.global_position = safe_pos as Vector2
+				body.velocity = Vector2.ZERO
+
+		_player_atingido = false
+	else:
+		_player_atingido = false
 
 
 func _resolve_safe_respawn_position() -> Variant:
@@ -113,3 +130,6 @@ func _is_arena_active(arena: Node) -> bool:
 func _on_body_exited(body: Node2D) -> void:
 	if body.is_in_group("player"):
 		_player_atingido = false
+		if body == _overlapping_player:
+			_overlapping_player = null
+			set_physics_process(false)

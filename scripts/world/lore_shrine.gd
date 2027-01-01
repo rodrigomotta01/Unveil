@@ -136,6 +136,14 @@ func _snap_to_floor(world_pos: Vector2) -> Variant:
 	return Vector2(world_pos.x, hit_pos.y)
 
 
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(_active_plaque) or _plaque_age < 0.25:
+		return
+	if event.is_action_pressed("Interact") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("Pause"):
+		_dismiss_lore_plaque()
+		get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if _interact_cooldown > 0.0:
@@ -143,9 +151,6 @@ func _process(delta: float) -> void:
 
 	if is_instance_valid(_active_plaque):
 		_plaque_age += delta
-		if _plaque_age >= 0.25 and (Input.is_action_just_pressed("Interact") or Input.is_action_just_pressed("ui_cancel")):
-			_dismiss_lore_plaque()
-			return
 
 	var calm_motion: bool = GameState.reduced_flashes
 	var pulse: float = 0.5 if calm_motion else (0.5 + 0.5 * sin(_time * 2.6))
@@ -158,7 +163,7 @@ func _process(delta: float) -> void:
 		var prompt_bob: float = 0.0 if calm_motion else sin(_time * 3.4) * 2.0
 		_prompt_holder.position.y = -90.0 + prompt_bob
 
-	if _player_in_range and _interact_cooldown <= 0.0 and Input.is_action_just_pressed("Interact"):
+	if not is_instance_valid(_active_plaque) and _player_in_range and _interact_cooldown <= 0.0 and Input.is_action_just_pressed("Interact"):
 		_trigger_interaction()
 
 

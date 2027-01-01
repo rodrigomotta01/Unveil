@@ -31,6 +31,7 @@ static var _cached_chomsky_font: Font = null
 
 var respawn_position: Vector2 = Vector2.ZERO
 var is_player_dying: bool = false
+var _enemy_spawns: Array[Dictionary] = []
 
 
 func _enter_tree() -> void:
@@ -52,6 +53,7 @@ func _ready() -> void:
 		AudioManager.play_ambience(ambience_track)
 
 	_apply_ambient_tint()
+	_capture_enemy_spawns()
 
 	if is_instance_valid(player):
 		respawn_position = player.global_position
@@ -82,14 +84,19 @@ func get_last_checkpoint() -> Vector2:
 func set_checkpoint(new_respawn_position: Vector2) -> void:
 	respawn_position = new_respawn_position
 	GameState.save_checkpoint(save_section, respawn_position)
-	if is_instance_valid(player) and player.has_method("reset_health"):
-		var prev_hp: int = int(player.get("health")) if "health" in player else 0
-		var max_hp: int = GameState.get_player_max_health()
-		player.reset_health()
-		if prev_hp < max_hp:
-			AudioManager.play_sfx("heal", -2.0)
-			if is_instance_valid(EffectsManager) and EffectsManager.has_method("spawn_heal_emblem_vfx"):
-				EffectsManager.call("spawn_heal_emblem_vfx", player.global_position + Vector2(0.0, -48.0))
+	if is_instance_valid(player):
+		var fl: Variant = player.get("flashlight")
+		if fl is Node and is_instance_valid(fl) and fl.has_method("reset_battery"):
+			fl.call("reset_battery")
+		if player.has_method("reset_health"):
+			var prev_hp: int = int(player.get("health")) if "health" in player else 0
+			var max_hp: int = GameState.get_player_max_health()
+			player.reset_health()
+			if prev_hp < max_hp:
+				AudioManager.play_sfx("heal", -2.0)
+				if is_instance_valid(EffectsManager) and EffectsManager.has_method("spawn_heal_emblem_vfx"):
+					EffectsManager.call("spawn_heal_emblem_vfx", player.global_position + Vector2(0.0, -48.0))
+	respawn_enemies()
 	GameState.emit_toast(
 		"Fogueira Acesa",
 		"Progresso salvo • [U] Altar de Melhorias",
@@ -98,12 +105,119 @@ func set_checkpoint(new_respawn_position: Vector2) -> void:
 
 
 func respawn_from_checkpoint() -> void:
+	respawn_enemies()
 	if is_instance_valid(player):
 		if player.has_method("respawn_at"):
 			player.respawn_at(respawn_position)
 		else:
 			player.global_position = respawn_position
 		_on_after_respawn()
+
+
+func respawn_enemies() -> void:
+	if _enemy_spawns.is_empty():
+		return
+
+	for existing: Node in _get_respawnable_enemies():
+		existing.remove_from_group("Enemies")
+		var existing_parent: Node = existing.get_parent()
+		if is_instance_valid(existing_parent):
+			existing_parent.remove_child(existing)
+		existing.queue_free()
+
+	for record: Dictionary in _enemy_spawns:
+		var packed: PackedScene = record.get("scene", null) as PackedScene
+		if packed == null:
+			continue
+		var instance: Node = packed.instantiate()
+		if instance == null:
+			continue
+
+		instance.name = StringName(record.get("name", instance.name))
+
+		if instance is Node2D and record.has("position"):
+			var inst_2d := instance as Node2D
+			inst_2d.position = record["position"] as Vector2
+			inst_2d.rotation = float(record.get("rotation", 0.0))
+			inst_2d.scale = record.get("scale", Vector2.ONE) as Vector2
+			inst_2d.z_index = int(record.get("z_index", 0))
+			inst_2d.z_as_relative = bool(record.get("z_as_relative", true))
+
+		var exported_props: Dictionary = record.get("exported_props", {}) as Dictionary
+		for prop_name: Variant in exported_props.keys():
+			var val: Variant = exported_props[prop_name]
+			if val is Array or val is Dictionary:
+				val = val.duplicate(true)
+			instance.set(StringName(prop_name), val)
+
+		var parent_path: NodePath = record.get("parent_path", NodePath(".")) as NodePath
+		var target_parent: Node = get_node_or_null(parent_path)
+		if not is_instance_valid(target_parent):
+			target_parent = self
+		target_parent.add_child(instance)
+
+
+func _capture_enemy_spawns() -> void:
+	_enemy_spawns.clear()
+	var scene_cache: Dictionary = {}
+
+	for enemy: Node in _get_respawnable_enemies():
+		var scene_path: String = enemy.scene_file_path
+		if scene_path == "" or not ResourceLoader.exists(scene_path):
+			continue
+
+		var packed: PackedScene = scene_cache.get(scene_path, null) as PackedScene
+		if packed == null:
+			packed = load(scene_path) as PackedScene
+			if packed == null:
+				continue
+			scene_cache[scene_path] = packed
+
+		var parent_node: Node = enemy.get_parent()
+		var parent_path: NodePath = get_path_to(parent_node) if is_instance_valid(parent_node) else NodePath(".")
+
+		var exported_props: Dictionary = {}
+		for prop: Dictionary in enemy.get_property_list():
+			var usage: int = int(prop.get("usage", 0))
+			if (usage & PROPERTY_USAGE_SCRIPT_VARIABLE) != 0 and (usage & PROPERTY_USAGE_STORAGE) != 0:
+				var prop_name: String = String(prop.get("name", ""))
+				if prop_name != "":
+					var val: Variant = enemy.get(prop_name)
+					if val is Array or val is Dictionary:
+						val = val.duplicate(true)
+					exported_props[prop_name] = val
+
+		var record: Dictionary = {
+			"scene": packed,
+			"parent_path": parent_path,
+			"name": enemy.name,
+			"exported_props": exported_props,
+		}
+		if enemy is Node2D:
+			var enemy_2d := enemy as Node2D
+			record["position"] = enemy_2d.position
+			record["rotation"] = enemy_2d.rotation
+			record["scale"] = enemy_2d.scale
+			record["z_index"] = enemy_2d.z_index
+			record["z_as_relative"] = enemy_2d.z_as_relative
+
+		_enemy_spawns.append(record)
+
+
+func _get_respawnable_enemies() -> Array[Node]:
+	var result: Array[Node] = []
+	var tree := get_tree()
+	if tree == null:
+		return result
+	for node: Node in tree.get_nodes_in_group("Enemies"):
+		if not is_instance_valid(node):
+			continue
+		if not is_ancestor_of(node):
+			continue
+		if node.is_in_group("boss") or node.is_in_group("boss_souls") or node.name == "Boss":
+			continue
+		result.append(node)
+	return result
 
 
 func _on_player_died() -> void:
