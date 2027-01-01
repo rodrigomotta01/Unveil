@@ -22,12 +22,34 @@ var _respawn_tween: Tween = null
 
 
 func _ready() -> void:
+	add_to_group("falling_platforms")
 	set_physics_process(false)
 	set_process(false)
 	if is_instance_valid(respawn_timer):
 		respawn_timer.one_shot = true
 	if is_instance_valid(texture):
 		_base_texture_scale = texture.scale
+
+
+func reset_platform() -> void:
+	if is_instance_valid(respawn_timer):
+		respawn_timer.stop()
+	if is_instance_valid(anim) and anim.is_playing():
+		anim.stop()
+	if _respawn_tween != null and _respawn_tween.is_running():
+		_respawn_tween.kill()
+	set_physics_process(false)
+	set_process(false)
+	_is_shaking = false
+	_shake_elapsed = 0.0
+	is_triggered = false
+	velocity = Vector2.ZERO
+	global_position = respawn_position
+	if is_instance_valid(texture):
+		texture.offset = Vector2.ZERO
+		texture.rotation = 0.0
+		texture.modulate.a = 1.0
+		texture.scale = _base_texture_scale
 
 
 func _process(delta: float) -> void:

@@ -65,14 +65,20 @@ func _start_transition() -> void:
 		return
 
 	var tree := get_tree()
-	if tree == null:
+	if tree == null or tree.paused:
 		return
 
 	var player := tree.get_first_node_in_group("player")
-	if is_instance_valid(player) and player.get("is_dead") == true:
-		return
+	if is_instance_valid(player):
+		if player.get("is_dead") == true or player.get("is_praying") == true:
+			return
+		if player is CharacterBody2D:
+			var body := player as CharacterBody2D
+			if not body.is_on_floor() or body.velocity.y < -1.0:
+				return
 
 	_is_transitioning = true
+	EffectsManager.cancel_hitstop()
 	_set_prompt_visible(false)
 	AudioManager.play_sfx("portal")
 	EffectsManager.spawn_burst_particles(

@@ -457,6 +457,7 @@ func _enter_state(new_state: State, duration: float = 0.0) -> void:
 			_channel_disruption = 0.0
 			_channel_sfx_timer = 0.0
 			AudioManager.play_sfx("boss_summon", -2.0)
+			EffectsManager.spawn_shockwave_ring(global_position, Color(0.55, 0.88, 1.0, 0.85), 165.0, 0.42)
 			EffectsManager.spawn_shield_break_vfx(global_position + Vector2(0, -24), false)
 			_play_anim("Skill1", 0.92)
 		State.PHASE_TRANSITION:
@@ -469,7 +470,8 @@ func _enter_state(new_state: State, duration: float = 0.0) -> void:
 			velocity = Vector2.ZERO
 			_soul_reinforce_timer = soul_reinforce_cooldown * cd_mult
 			AudioManager.play_sfx("boss_summon", 0.0)
-			EffectsManager.spawn_floating_text(global_position + Vector2(0, -64), "ALMAS DO VÉU!", Color(0.88, 0.42, 0.95), 1.05)
+			EffectsManager.spawn_shockwave_ring(global_position, Color(0.84, 0.36, 0.96, 0.88), 185.0, 0.38)
+			EffectsManager.spawn_burst_particles(global_position, Color(0.88, 0.42, 0.95, 0.95), 18, 165.0, 60.0, 3.2)
 			_play_anim("Summon", 1.0)
 			_spawn_souls(2)
 		State.STAGGER:

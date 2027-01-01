@@ -380,8 +380,12 @@ func encerrar_arena() -> void:
 		_gate_tween.tween_property(_boss_gate, "modulate:a", 0.0, 0.35).set_delay(0.10)
 	if is_instance_valid(boss_node):
 		boss_node.set("player", null)
+	_purge_arena_souls()
+	if AudioManager.has_method("set_music_pitch"):
+		AudioManager.call("set_music_pitch", 1.0)
 	GameState.boss_battle_ended.emit(true)
 	AudioManager.play_music("level")
+	AudioManager.play_ambience("night")
 	if is_inside_tree() and is_instance_valid(_arena_camera) and is_instance_valid(_camera):
 		if _camera_tween != null and _camera_tween.is_running():
 			_camera_tween.kill()
@@ -416,7 +420,20 @@ func resetar_arena() -> void:
 			boss_node.reset_boss()
 		else:
 			boss_node.set("player", null)
+	_purge_arena_souls()
+	if AudioManager.has_method("set_music_pitch"):
+		AudioManager.call("set_music_pitch", 1.0)
 	GameState.boss_battle_ended.emit(false)
 	AudioManager.play_music("level")
+	AudioManager.play_ambience("night")
 	if is_instance_valid(_camera):
 		_camera.make_current()
+
+
+func _purge_arena_souls() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for soul: Node in tree.get_nodes_in_group("boss_souls"):
+		if is_instance_valid(soul):
+			soul.queue_free()

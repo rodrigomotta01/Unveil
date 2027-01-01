@@ -106,12 +106,22 @@ func set_checkpoint(new_respawn_position: Vector2) -> void:
 
 func respawn_from_checkpoint() -> void:
 	respawn_enemies()
+	_reset_falling_platforms()
 	if is_instance_valid(player):
 		if player.has_method("respawn_at"):
 			player.respawn_at(respawn_position)
 		else:
 			player.global_position = respawn_position
 		_on_after_respawn()
+
+
+func _reset_falling_platforms() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for plat: Node in tree.get_nodes_in_group("falling_platforms"):
+		if is_instance_valid(plat) and is_ancestor_of(plat) and plat.has_method("reset_platform"):
+			plat.call("reset_platform")
 
 
 func respawn_enemies() -> void:

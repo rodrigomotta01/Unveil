@@ -87,7 +87,15 @@ func _is_blocked_by_other_screen() -> bool:
 	if tree == null:
 		return true
 
+	if EffectsManager.is_transitioning():
+		return true
 	if tree.root.get_node_or_null("VictoryScreen") != null:
+		return true
+	if tree.root.get_node_or_null("PortalLunarTransition") != null:
+		return true
+	if tree.root.get_node_or_null("ActiveLorePlaque") != null:
+		return true
+	if is_instance_valid(tree.current_scene) and tree.current_scene.get_node_or_null("ActiveLorePlaque") != null:
 		return true
 
 	var game: Node = tree.get_first_node_in_group("game")
