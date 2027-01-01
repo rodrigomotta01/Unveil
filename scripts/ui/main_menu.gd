@@ -40,7 +40,8 @@ extends Control
 @onready var close_controls_button: Button = $ControlsOverlay/MarginContainer/VBoxContainer/CloseControlsButton
 
 const STAR_COUNT: int = 38
-const TEX_MENU_CLOUDS_PATH: String = "res://assets/sprites/ui/gothic/menu_clouds_pixel.png"
+const TEX_MENU_CLOUD_A_PATH: String = "res://assets/sprites/ui/gothic/menu_cloud_a.png"
+const TEX_MENU_CLOUD_B_PATH: String = "res://assets/sprites/ui/gothic/menu_cloud_b.png"
 
 var _title_logo: TextureRect = null
 var _version_label: Label = null
@@ -49,6 +50,7 @@ var _options_panel: PanelContainer = null
 var _close_options_button: Button = null
 var _clouds_root: Control = null
 var _cloud_layers: Array[Dictionary] = []
+var _cloud_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _button_base_labels: Dictionary = {}
 var _stars: Array[Dictionary] = []
 var _anim_time: float = 0.0
@@ -88,18 +90,26 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	_anim_time += delta
 	var speed_scale: float = 0.40 if GameState.reduced_flashes else 1.0
+	var view_w: float = maxf(size.x, 1280.0)
 
 	for layer_data: Dictionary in _cloud_layers:
-		var tile_w: float = float(layer_data["tile_w"])
 		var speed: float = float(layer_data["speed"])
-		var offset_x: float = fposmod(float(layer_data["offset_x"]) + speed * delta * speed_scale, tile_w)
-		layer_data["offset_x"] = offset_x
-		var tiles: Array = layer_data["tiles"] as Array
-		var base_y: float = float(layer_data["y"])
-		for idx: int in range(tiles.size()):
-			var rect: TextureRect = tiles[idx] as TextureRect
+		var gap_min: float = float(layer_data["gap_min"])
+		var gap_max: float = float(layer_data["gap_max"])
+		var clouds: Array = layer_data["clouds"] as Array
+		for idx: int in range(clouds.size()):
+			var c: Dictionary = clouds[idx] as Dictionary
+			var cx: float = float(c["x"]) + speed * delta * speed_scale
+			var cw: float = float(c["w"])
+			if cx > view_w + 80.0:
+				var other: Dictionary = clouds[(idx + 1) % clouds.size()] as Dictionary
+				var other_x: float = float(other["x"])
+				var next_gap: float = _cloud_rng.randf_range(gap_min, gap_max)
+				cx = minf(other_x - cw - next_gap, -cw - next_gap * 0.45)
+			c["x"] = cx
+			var rect: TextureRect = c["rect"] as TextureRect
 			if is_instance_valid(rect):
-				rect.position = Vector2(offset_x + float(idx - 1) * tile_w, base_y)
+				rect.position = Vector2(cx, float(c["y"]))
 
 	if is_instance_valid(_title_logo):
 		if GameState.reduced_flashes:
@@ -436,9 +446,16 @@ func _animate_entry() -> void:
 
 func _setup_pixel_clouds() -> void:
 	_cloud_layers.clear()
-	var cloud_tex: Texture2D = load(TEX_MENU_CLOUDS_PATH) as Texture2D
-	if cloud_tex == null:
+	_cloud_rng.randomize()
+
+	var tex_a: Texture2D = load(TEX_MENU_CLOUD_A_PATH) as Texture2D
+	var tex_b: Texture2D = load(TEX_MENU_CLOUD_B_PATH) as Texture2D
+	if tex_a == null and tex_b == null:
 		return
+	if tex_a == null:
+		tex_a = tex_b
+	if tex_b == null:
+		tex_b = tex_a
 
 	_clouds_root = Control.new()
 	_clouds_root.name = "PixelCloudsLayer"
@@ -453,80 +470,106 @@ func _setup_pixel_clouds() -> void:
 	elif is_instance_valid(backdrop_rect):
 		move_child(_clouds_root, backdrop_rect.get_index() + 1)
 
-	# Four parallax Gustave Doré stipple pixel-art cloud bands spanning the full 1280x720 screen
+	# 4 full-screen parallax depth layers, ONLY 2 clouds per layer, staggered with variable horizontal gaps
+	# so they never crowd the screen all at once.
 	var configs: Array[Dictionary] = [
 		{
-			"name": "UpperSkyClouds",
-			"tile_w": 1280.0,
-			"tile_h": 400.0,
-			"y": -64.0,
+			"name": "UpperSky",
+			"y": -8.0,
+			"y_jitter": 18.0,
 			"speed": 14.0,
-			"offset_x": 0.0,
-			"flip_h": false,
-			"modulate": Color(0.95, 0.97, 1.0, 0.78),
+			"gap_min": 880.0,
+			"gap_max": 1480.0,
+			"start_x": 120.0,
+			"flip_first": false,
+			"modulate": Color(0.95, 0.97, 1.0, 0.80),
 		},
 		{
-			"name": "MidUpperClouds",
-			"tile_w": 1280.0,
-			"tile_h": 400.0,
-			"y": 100.0,
-			"speed": 22.0,
-			"offset_x": 540.0,
-			"flip_h": true,
-			"modulate": Color(0.84, 0.90, 1.0, 0.50),
+			"name": "MidUpper",
+			"y": 152.0,
+			"y_jitter": 22.0,
+			"speed": 21.0,
+			"gap_min": 1080.0,
+			"gap_max": 1760.0,
+			"start_x": 860.0,
+			"flip_first": true,
+			"modulate": Color(0.84, 0.90, 1.0, 0.48),
 		},
 		{
-			"name": "MidLowerClouds",
-			"tile_w": 1280.0,
-			"tile_h": 400.0,
-			"y": 265.0,
-			"speed": 30.0,
-			"offset_x": 240.0,
-			"flip_h": false,
-			"modulate": Color(0.76, 0.84, 0.98, 0.42),
+			"name": "MidLower",
+			"y": 325.0,
+			"y_jitter": 20.0,
+			"speed": 28.0,
+			"gap_min": 1260.0,
+			"gap_max": 2060.0,
+			"start_x": -340.0,
+			"flip_first": false,
+			"modulate": Color(0.76, 0.84, 0.98, 0.38),
 		},
 		{
-			"name": "LowerMistClouds",
-			"tile_w": 1280.0,
-			"tile_h": 400.0,
-			"y": 420.0,
-			"speed": 40.0,
-			"offset_x": 860.0,
-			"flip_h": true,
-			"modulate": Color(0.72, 0.80, 0.96, 0.36),
+			"name": "LowerMist",
+			"y": 490.0,
+			"y_jitter": 16.0,
+			"speed": 36.0,
+			"gap_min": 1420.0,
+			"gap_max": 2280.0,
+			"start_x": 420.0,
+			"flip_first": true,
+			"modulate": Color(0.72, 0.80, 0.96, 0.32),
 		},
 	]
 
 	for cfg: Dictionary in configs:
-		var tile_w: float = float(cfg["tile_w"])
-		var tile_h: float = float(cfg["tile_h"])
 		var base_y: float = float(cfg["y"])
-		var start_off: float = fposmod(float(cfg["offset_x"]), tile_w)
+		var y_jit: float = float(cfg["y_jitter"])
+		var gap_min: float = float(cfg["gap_min"])
+		var gap_max: float = float(cfg["gap_max"])
 		var mod_col: Color = cfg["modulate"] as Color
-		var do_flip: bool = bool(cfg["flip_h"])
-		var tiles: Array[TextureRect] = []
+		var flip_first: bool = bool(cfg["flip_first"])
 
-		for i: int in range(3):
+		var c1_tex: Texture2D = tex_a if not flip_first else tex_b
+		var c2_tex: Texture2D = tex_b if not flip_first else tex_a
+		var c1_size: Vector2 = Vector2(512.0, 224.0) if c1_tex == tex_a else Vector2(448.0, 192.0)
+		var c2_size: Vector2 = Vector2(512.0, 224.0) if c2_tex == tex_a else Vector2(448.0, 192.0)
+
+		var x1: float = float(cfg["start_x"])
+		var initial_gap: float = _cloud_rng.randf_range(gap_min, gap_max)
+		var x2: float = x1 - c2_size.x - initial_gap
+
+		var specs: Array[Dictionary] = [
+			{"tex": c1_tex, "size": c1_size, "x": x1, "y": base_y, "flip": flip_first},
+			{"tex": c2_tex, "size": c2_size, "x": x2, "y": base_y + y_jit, "flip": not flip_first},
+		]
+
+		var layer_clouds: Array[Dictionary] = []
+		for i: int in range(specs.size()):
+			var sp: Dictionary = specs[i]
 			var rect := TextureRect.new()
-			rect.name = "%s_%d" % [String(cfg["name"]), i]
-			rect.texture = cloud_tex
+			rect.name = "%sCloud_%d" % [String(cfg["name"]), i]
+			rect.texture = sp["tex"] as Texture2D
 			rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			rect.stretch_mode = TextureRect.STRETCH_SCALE
-			rect.flip_h = do_flip
+			rect.flip_h = bool(sp["flip"])
 			rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			rect.size = Vector2(tile_w, tile_h)
-			rect.position = Vector2(start_off + float(i - 1) * tile_w, base_y)
+			var sz: Vector2 = sp["size"] as Vector2
+			rect.size = sz
+			rect.position = Vector2(float(sp["x"]), float(sp["y"]))
 			rect.modulate = mod_col
 			_clouds_root.add_child(rect)
-			tiles.append(rect)
+
+			layer_clouds.append({
+				"rect": rect,
+				"x": float(sp["x"]),
+				"y": float(sp["y"]),
+				"w": sz.x,
+			})
 
 		_cloud_layers.append({
-			"tile_w": tile_w,
-			"y": base_y,
 			"speed": float(cfg["speed"]),
-			"offset_x": start_off,
-			"tiles": tiles,
+			"gap_min": gap_min,
+			"gap_max": gap_max,
+			"clouds": layer_clouds,
 		})
 
 
