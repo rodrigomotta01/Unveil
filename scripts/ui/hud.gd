@@ -83,6 +83,7 @@ var _onboarding_timer: float = 0.0
 var _onboarding_dismissed: bool = false
 
 # Live state tracking
+var _upgrade_badge: PanelContainer = null
 var _pulse_time: float = 0.0
 var _current_health: int = 3
 var _current_max_health: int = 3
@@ -119,6 +120,7 @@ func _process(delta: float) -> void:
 	_update_battery_visuals()
 	_update_combo_timer_visuals()
 	_update_boss_pulsing()
+	_update_upgrade_badge_pulse()
 
 	if not tree_paused and not _onboarding_dismissed and is_instance_valid(_onboarding_root) and _onboarding_root.visible:
 		_onboarding_timer += delta
@@ -438,9 +440,34 @@ func _build_top_right_status() -> void:
 
 	_lore_label = Label.new()
 	_lore_label.name = "LoreCountLabel"
-	_lore_label.text = "0/6"
+	_lore_label.text = "0/%d" % GameState.TOTAL_LORE_ENTRIES
 	_style_label(_lore_label, _font_pixel, 15, COLOR_MUTED, 1, 2)
 	_lore_group.add_child(_lore_label)
+
+	# Discreet Golden Ascension Point Indicator (visible only while current stage upgrade is unclaimed)
+	_upgrade_badge = PanelContainer.new()
+	_upgrade_badge.name = "AscensionPointBadge"
+	_upgrade_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_badge.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_upgrade_badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var badge_sb := StyleBoxFlat.new()
+	badge_sb.bg_color = Color(0.08, 0.06, 0.11, 0.88)
+	badge_sb.border_color = COLOR_GOLD
+	badge_sb.set_border_width_all(1)
+	badge_sb.set_corner_radius_all(3)
+	badge_sb.content_margin_left = 8.0
+	badge_sb.content_margin_right = 8.0
+	badge_sb.content_margin_top = 3.0
+	badge_sb.content_margin_bottom = 3.0
+	_upgrade_badge.add_theme_stylebox_override("panel", badge_sb)
+	var badge_lbl := Label.new()
+	badge_lbl.name = "AscensionBadgeLabel"
+	badge_lbl.text = "✦ [U]"
+	badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_label(badge_lbl, _font_pixel, 14, COLOR_GOLD, 1, 2)
+	_upgrade_badge.add_child(badge_lbl)
+	_upgrade_badge.visible = GameState.has_available_stage_upgrade()
+	col.add_child(_upgrade_badge)
 
 	# Ultra-clean frameless Combo Counter (only visible when combo >= 2: "x2", "x3", ...)
 	_combo_box = VBoxContainer.new()
@@ -712,6 +739,8 @@ func _on_upgrades_changed() -> void:
 		_current_health = mini(_current_health + maxi(0, new_max - _current_max_health), new_max)
 	_current_max_health = new_max
 	_sync_health_visuals(_current_health, _current_max_health, false)
+	if is_instance_valid(_upgrade_badge):
+		_upgrade_badge.visible = GameState.has_available_stage_upgrade()
 
 
 func _on_coins_changed(total: int) -> void:
@@ -822,6 +851,19 @@ func _update_boss_pulsing() -> void:
 		var pulse_speed: float = 2.0 if GameState.reduced_flashes else 4.0
 		var pulse: float = 0.74 + 0.26 * (0.5 + 0.5 * sin(_pulse_time * pulse_speed))
 		_boss_broken_label.modulate.a = pulse
+
+
+func _update_upgrade_badge_pulse() -> void:
+	if not is_instance_valid(_upgrade_badge):
+		return
+	var should_show: bool = GameState.has_available_stage_upgrade()
+	if _upgrade_badge.visible != should_show:
+		_upgrade_badge.visible = should_show
+	if not should_show:
+		return
+	var speed: float = 1.6 if GameState.reduced_flashes else 3.2
+	var wave: float = 0.5 + 0.5 * sin(_pulse_time * speed)
+	_upgrade_badge.modulate = Color(1.0, 0.96 + 0.04 * wave, 0.86 + 0.14 * wave, 0.78 + 0.22 * wave)
 
 
 # --- CEREMONIAL BANNER QUEUE ---

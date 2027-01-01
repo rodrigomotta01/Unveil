@@ -29,13 +29,7 @@ const MAIN_MENU_PATH: String = "res://scenes/ui/main_menu.tscn"
 const TOTAL_LORE_ENTRIES: int = 3
 const COMBO_TIMEOUT: float = 4.5
 const MAX_UPGRADE_LEVEL: int = 2
-const COIN_FORGE_COST: int = 12
-
-const UPGRADE_COSTS: Dictionary = {
-	"blade": [4, 8],
-	"lantern": [4, 8],
-	"vigor": [5, 9],
-}
+const VALID_UPGRADE_KEYS: Array[String] = ["blade", "lantern", "vigor"]
 
 # Economy & level progress
 var coins: int = 0
@@ -164,16 +158,6 @@ func get_upgrade_level(key: String) -> int:
 			return 0
 
 
-func get_upgrade_cost(key: String) -> int:
-	if not UPGRADE_COSTS.has(key):
-		return -1
-	var costs: Array = UPGRADE_COSTS[key] as Array
-	var current_lvl: int = get_upgrade_level(key)
-	if current_lvl < 0 or current_lvl >= costs.size():
-		return -1
-	return int(costs[current_lvl])
-
-
 func _get_stage_key(path: String = "") -> String:
 	var target: String = path if path != "" else current_level_path
 	if target.contains("Fase1") or target.contains("fase_1"):
@@ -204,29 +188,18 @@ func has_claimed_stage_upgrade(level_path: String = "") -> bool:
 	return bool(stage_upgrade_claimed.get(stage_key, false))
 
 
-func can_purchase_upgrade(upgrade_id: String) -> bool:
-	if not UPGRADE_COSTS.has(upgrade_id):
+func has_available_stage_upgrade() -> bool:
+	if upgrade_points <= 0 or has_claimed_stage_upgrade():
 		return false
-	if upgrade_points <= 0:
+	return (blade_level + lantern_level + vigor_level) < (MAX_UPGRADE_LEVEL * 3)
+
+
+func can_purchase_upgrade(upgrade_id: String) -> bool:
+	if not VALID_UPGRADE_KEYS.has(upgrade_id):
+		return false
+	if upgrade_points <= 0 or has_claimed_stage_upgrade():
 		return false
 	return get_upgrade_level(upgrade_id) < MAX_UPGRADE_LEVEL
-
-
-func can_forge_upgrade_point() -> bool:
-	var remaining_upgrades: int = (MAX_UPGRADE_LEVEL * 3) - (blade_level + lantern_level + vigor_level)
-	return coins >= COIN_FORGE_COST and upgrade_points < remaining_upgrades
-
-
-func forge_upgrade_point_from_coins() -> bool:
-	if not can_forge_upgrade_point():
-		return false
-	coins = maxi(0, coins - COIN_FORGE_COST)
-	upgrade_points += 1
-	AudioManager.play_sfx("upgrade", -1.5, 0.04)
-	coins_changed.emit(coins)
-	upgrades_changed.emit()
-	_save_progress()
-	return true
 
 
 func purchase_upgrade(upgrade_id: String) -> bool:

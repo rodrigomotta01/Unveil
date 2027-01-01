@@ -179,11 +179,23 @@ func _activate_checkpoint() -> void:
 	_interacting = false
 
 
+func _refresh_hint_style() -> void:
+	if not is_instance_valid(_hint_label):
+		return
+	if GameState.has_available_stage_upgrade():
+		_hint_label.text = "[E] · [U] Altar ✦"
+		_hint_label.add_theme_color_override("font_color", Color("#F2D27A"))
+	else:
+		_hint_label.text = "[E] · [U] Altar"
+		_hint_label.add_theme_color_override("font_color", Color(0.92, 0.85, 0.70, 0.96))
+
+
 func _set_prompt_visible(show_prompt: bool) -> void:
 	if _prompt_tween != null and _prompt_tween.is_running():
 		_prompt_tween.kill()
 
 	if show_prompt and is_instance_valid(_hint_label):
+		_refresh_hint_style()
 		_hint_label.visible = true
 
 	_prompt_tween = create_tween()
