@@ -432,7 +432,7 @@ func _animate_entry() -> void:
 	UnveilTheme.animate_panel_in(main_panel, 0.42)
 
 
-# --- TWINKLING PIXEL STARS & SEAMLESS PIXEL-ART SKY CLOUDS ---
+# --- TWINKLING PIXEL STARS & RENAISSANCE CHIAROSCURO PIXEL-ART CLOUDS ---
 
 func _setup_pixel_clouds() -> void:
 	_cloud_layers.clear()
@@ -447,28 +447,33 @@ func _setup_pixel_clouds() -> void:
 	_clouds_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clouds_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_clouds_root)
-	if is_instance_valid(backdrop_rect):
+	# Place above DarkOverlay and LunarDust (stars), right behind CenterContainer (logo/buttons)
+	if is_instance_valid(lunar_dust):
+		move_child(_clouds_root, lunar_dust.get_index() + 1)
+	elif is_instance_valid(backdrop_rect):
 		move_child(_clouds_root, backdrop_rect.get_index() + 1)
 
-	# Two parallax pixel-art cloud bands drifting smoothly around the moon & castle spires.
+	# Two parallax Renaissance chiaroscuro pixel-art cloud bands drifting across the moonlit sky
 	var configs: Array[Dictionary] = [
 		{
-			"name": "UpperSkyClouds",
-			"tile_w": 960.0,
-			"tile_h": 270.0,
-			"y": 14.0,
-			"speed": 14.0,
+			"name": "UpperRenaissanceClouds",
+			"tile_w": 1280.0,
+			"tile_h": 340.0,
+			"y": -18.0,
+			"speed": 18.0,
 			"offset_x": 0.0,
-			"modulate": Color(0.90, 0.94, 1.0, 0.55),
+			"flip_h": false,
+			"modulate": Color(0.96, 0.98, 1.0, 0.78),
 		},
 		{
-			"name": "MidSkyClouds",
-			"tile_w": 1280.0,
+			"name": "MidRenaissanceClouds",
+			"tile_w": 1440.0,
 			"tile_h": 360.0,
-			"y": 86.0,
-			"speed": 24.0,
-			"offset_x": 420.0,
-			"modulate": Color(0.84, 0.90, 1.0, 0.38),
+			"y": 62.0,
+			"speed": 30.0,
+			"offset_x": 580.0,
+			"flip_h": true,
+			"modulate": Color(0.84, 0.89, 1.0, 0.50),
 		},
 	]
 
@@ -478,6 +483,7 @@ func _setup_pixel_clouds() -> void:
 		var base_y: float = float(cfg["y"])
 		var start_off: float = fposmod(float(cfg["offset_x"]), tile_w)
 		var mod_col: Color = cfg["modulate"] as Color
+		var do_flip: bool = bool(cfg["flip_h"])
 		var tiles: Array[TextureRect] = []
 
 		for i: int in range(3):
@@ -487,6 +493,7 @@ func _setup_pixel_clouds() -> void:
 			rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			rect.stretch_mode = TextureRect.STRETCH_SCALE
+			rect.flip_h = do_flip
 			rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			rect.size = Vector2(tile_w, tile_h)
 			rect.position = Vector2(start_off + float(i - 1) * tile_w, base_y)
