@@ -136,6 +136,15 @@ func _can_open_now() -> bool:
 	if tree.root.get_node_or_null("VictoryScreen") != null:
 		return false
 
+	var player: Node = tree.get_first_node_in_group("player")
+	if is_instance_valid(player):
+		if player.get("is_dead") == true or player.get("is_praying") == true:
+			return false
+		if player is CharacterBody2D:
+			var body := player as CharacterBody2D
+			if not body.is_on_floor() or body.velocity.y < -1.0:
+				return false
+
 	var game: Node = tree.get_first_node_in_group("game")
 	if is_instance_valid(game):
 		if bool(game.get("is_player_dying")):

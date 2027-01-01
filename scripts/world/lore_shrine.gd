@@ -164,7 +164,17 @@ func _process(delta: float) -> void:
 		_prompt_holder.position.y = -90.0 + prompt_bob
 
 	if not is_instance_valid(_active_plaque) and _player_in_range and _interact_cooldown <= 0.0 and Input.is_action_just_pressed("Interact"):
-		_trigger_interaction()
+		var tree: SceneTree = get_tree()
+		var player: Node = tree.get_first_node_in_group("player") if tree != null else null
+		if is_instance_valid(player) and player.get("is_dead") != true and _is_player_grounded(player):
+			_trigger_interaction()
+
+
+func _is_player_grounded(player: Node) -> bool:
+	if player is CharacterBody2D:
+		var body := player as CharacterBody2D
+		return body.is_on_floor() and body.velocity.y >= -1.0
+	return true
 
 
 func _dismiss_lore_plaque() -> void:

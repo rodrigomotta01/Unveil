@@ -244,6 +244,7 @@ func _physics_process(delta: float) -> void:
 		_disable_dash_phase()
 		_cancel_sword_light()
 		_attack_buffer_timer = 0.0
+		_jump_buffer_timer = 0.0
 		if is_attacking:
 			_cancel_attack()
 		velocity = Vector2.ZERO

@@ -89,6 +89,13 @@ func _build_contextual_hint() -> void:
 	add_child(_hint_label)
 
 
+func _is_player_grounded(player: Node) -> bool:
+	if player is CharacterBody2D:
+		var body := player as CharacterBody2D
+		return body.is_on_floor() and body.velocity.y >= -1.0
+	return true
+
+
 func _process(_delta: float) -> void:
 	if not _player_in_range or _interacting:
 		return
@@ -97,7 +104,7 @@ func _process(_delta: float) -> void:
 		var tree := get_tree()
 		if tree != null:
 			var player := tree.get_first_node_in_group("player")
-			if is_instance_valid(player) and player.get("is_dead") != true:
+			if is_instance_valid(player) and player.get("is_dead") != true and _is_player_grounded(player):
 				GameState.request_upgrade_menu()
 		return
 
@@ -111,7 +118,7 @@ func _activate_checkpoint() -> void:
 		return
 
 	var player := tree.get_first_node_in_group("player")
-	if not is_instance_valid(player) or player.get("is_dead") == true:
+	if not is_instance_valid(player) or player.get("is_dead") == true or not _is_player_grounded(player):
 		return
 
 	_interacting = true
