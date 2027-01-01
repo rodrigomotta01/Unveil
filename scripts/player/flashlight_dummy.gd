@@ -225,20 +225,18 @@ func _trigger_overheat() -> void:
 	_overheated = true
 	enabled = false
 	AudioManager.play_sfx("overheat")
-	EffectsManager.spawn_floating_text(
-		global_position + Vector2(0.0, -34.0),
-		"SOBREAQUECEU!",
-		Color(1.0, 0.5, 0.3),
-		0.95
-	)
-	EffectsManager.spawn_burst_particles(
-		global_position,
-		Color(1.0, 0.55, 0.28),
-		9,
-		95.0,
-		70.0,
-		2.5
-	)
+	EffectsManager.shake(0.18, 0.16)
+	if EffectsManager.has_method("spawn_overheat_vfx"):
+		EffectsManager.call("spawn_overheat_vfx", global_position)
+	else:
+		EffectsManager.spawn_burst_particles(
+			global_position,
+			Color(1.0, 0.55, 0.28),
+			12,
+			115.0,
+			90.0,
+			2.6
+		)
 
 
 func _is_low_battery_flickering() -> bool:

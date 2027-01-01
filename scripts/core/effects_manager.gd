@@ -274,7 +274,7 @@ func spawn_burst_particles(
 
 
 ## Spawns a crisp additive pixel-art crescent sword slash arc that flashes and fades in 0.14s.
-func spawn_sword_slash_arc(world_pos: Vector2, facing_dir: float) -> void:
+func spawn_sword_slash_arc(world_pos: Vector2, facing_dir: float, empowered: bool = false) -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null:
 		return
@@ -291,19 +291,38 @@ func spawn_sword_slash_arc(world_pos: Vector2, facing_dir: float) -> void:
 	sprite.flip_h = dir_sign < 0.0
 	sprite.global_position = world_pos
 	sprite.z_index = 115
-	sprite.scale = Vector2(0.78, 0.78)
-	sprite.modulate = Color(1.25, 1.32, 1.45, 0.96)
+	sprite.scale = Vector2(0.95, 0.95) if empowered else Vector2(0.78, 0.78)
+	sprite.modulate = Color(1.6, 1.38, 0.78, 1.0) if empowered else Color(1.25, 1.32, 1.45, 0.96)
 	parent_node.add_child(sprite)
 
+	var end_scale: Vector2 = Vector2(1.58, 1.42) if empowered else Vector2(1.28, 1.16)
 	var tw: Tween = sprite.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(sprite, "scale", Vector2(1.28, 1.16), 0.14) \
+	tw.tween_property(sprite, "scale", end_scale, 0.16 if empowered else 0.14) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(sprite, "global_position:x", world_pos.x + dir_sign * 10.0, 0.14) \
+	tw.tween_property(sprite, "global_position:x", world_pos.x + dir_sign * (16.0 if empowered else 10.0), 0.14) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(sprite, "modulate:a", 0.0, 0.10).set_delay(0.04) \
+	tw.tween_property(sprite, "modulate:a", 0.0, 0.11).set_delay(0.05 if empowered else 0.04) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(sprite.queue_free)
+
+	if empowered:
+		spawn_burst_particles(world_pos, Color(1.0, 0.88, 0.48, 1.0), 10, 185.0, 110.0, 2.8, Vector2(dir_sign, -0.15), 55.0)
+
+
+## Spawns a pure pixel-art ember burst + heat shockwave ring on lantern overheat (zero floating text).
+func spawn_overheat_vfx(world_pos: Vector2) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var parent_node: Node = tree.current_scene
+	if not is_instance_valid(parent_node):
+		return
+
+	spawn_shockwave_ring(world_pos, Color(1.0, 0.42, 0.24, 0.88), 92.0, 0.26)
+	_spawn_pixel_shards(parent_node, world_pos, Color(1.0, 0.48, 0.24, 0.96), 10, 130.0, 190.0, 2.6)
+	_spawn_pixel_shards(parent_node, world_pos, Color(1.0, 0.82, 0.44, 0.92), 6, 95.0, 120.0, 2.0)
+	spawn_burst_particles(world_pos, Color(0.55, 0.48, 0.52, 0.72), 8, 65.0, -75.0, 2.8)
 
 
 ## Spawns an expanding additive pixel-art shockwave ring for Boss Phase II & arena seals.

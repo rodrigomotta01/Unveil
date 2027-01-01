@@ -42,6 +42,8 @@ const ENEMY_COLLISION_MASK: int = 24 # Layer 4 (8: Skeleton/Bat) + Layer 5 (16: 
 const ATTACK_BUFFER_TIME: float = 0.14
 const BASE_ATTACK_SPEED_SCALE: float = 1.35
 const ATTACK_DASH_CANCEL_FRAME: int = 7
+const RIPOSTE_WINDOW_DURATION: float = 2.8
+const RIPOSTE_DAMAGE_MULT: float = 1.5
 
 # --- KNOCKBACK ---
 const KNOCKBACK_H: float = 300.0
@@ -59,6 +61,7 @@ const CAMERA_LOOK_SMOOTH: float = 4.5
 const FLASHLIGHT_OFFSET_X: float = 25.0
 const FLASHLIGHT_BASE_Y: float = -4.0
 const SWORD_TIP_OFFSET: Vector2 = Vector2(28.0, -2.0)
+const SWORD_LIGHT_WALK_SPEED: float = SPEED * 0.35
 const SWORD_LIGHT_HOLD_RELEASE_THRESHOLD: float = 0.25
 const SWORD_LIGHT_MAX_AIM_RAD: float = 0.7330382858 # 42 degrees
 const SWORD_LIGHT_MOUSE_FLIP_DEADZONE: float = 24.0
@@ -111,6 +114,9 @@ var _dash_direction: float = 1.0
 var _facing_direction: float = 1.0
 var _footstep_timer: float = 0.0
 var _parry_grace_timer: float = 0.0
+var _riposte_timer: float = 0.0
+var _riposte_particle_timer: float = 0.0
+var _attack_is_riposte: bool = false
 
 var _base_collision_mask: int = 13
 var _is_dash_phasing: bool = false
@@ -205,6 +211,7 @@ func _physics_process(delta: float) -> void:
 		_attack_buffer_timer = maxf(0.0, _attack_buffer_timer - delta)
 	if _parry_grace_timer > 0.0:
 		_parry_grace_timer = maxf(0.0, _parry_grace_timer - delta)
+	_update_riposte_aura(delta)
 
 	# --- CONTROLE DE FRAMES DE COLISAO EM SEGUNDO PLANO ---
 	if is_attacking and animated_sprite_2d.animation == "Attack":
@@ -212,7 +219,7 @@ func _physics_process(delta: float) -> void:
 			_slash_arc_spawned = true
 			if EffectsManager.has_method("spawn_sword_slash_arc"):
 				var slash_pos: Vector2 = global_position + Vector2(36.0 * _facing_direction, -4.0)
-				EffectsManager.call("spawn_sword_slash_arc", slash_pos, _facing_direction)
+				EffectsManager.call("spawn_sword_slash_arc", slash_pos, _facing_direction, _attack_is_riposte)
 		var attack_active: bool = animated_sprite_2d.frame in [5, 6, 7]
 		collision_ataque.disabled = not attack_active
 		if attack_active:
@@ -321,17 +328,29 @@ func _physics_process(delta: float) -> void:
 		_sword_light_hold_elapsed += delta
 		_jump_buffer_timer = 0.0
 		_attack_buffer_timer = 0.0
-		velocity.x = 0.0
 
 		if _sword_light_state == SwordLightState.HOLD:
 			var h_input: float = Input.get_axis("Left", "Right")
 			if absf(h_input) > 0.1:
-				_facing_direction = signf(h_input)
-				_sword_light_from_mouse = false
-			elif _sword_light_from_mouse:
+				velocity.x = move_toward(velocity.x, signf(h_input) * SWORD_LIGHT_WALK_SPEED, GROUND_ACCEL * 0.65 * delta)
+				if not _sword_light_from_mouse:
+					_facing_direction = signf(h_input)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
+
+			if _sword_light_from_mouse:
 				var aim_dx: float = get_global_mouse_position().x - global_position.x
 				if absf(aim_dx) > SWORD_LIGHT_MOUSE_FLIP_DEADZONE:
 					_facing_direction = 1.0 if aim_dx > 0.0 else -1.0
+
+			if on_floor_now and absf(velocity.x) > 45.0:
+				_footstep_timer -= delta
+				if _footstep_timer <= 0.0:
+					_footstep_timer = FOOTSTEP_INTERVAL * 1.45
+					AudioManager.play_sfx("footstep", -14.0, 0.10)
+					_spawn_foot_dust(2, 28.0, 1.4)
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 
 		animated_sprite_2d.flip_h = (_facing_direction < 0.0)
 		area_ataque.scale.x = -1.0 if _facing_direction < 0.0 else 1.0
@@ -501,6 +520,7 @@ func _disable_dash_phase() -> void:
 
 func _cancel_attack() -> void:
 	is_attacking = false
+	_attack_is_riposte = false
 	_hit_this_swing.clear()
 	if is_instance_valid(animated_sprite_2d) and animated_sprite_2d.speed_scale != 1.0:
 		animated_sprite_2d.speed_scale = 1.0
@@ -511,6 +531,7 @@ func _cancel_attack() -> void:
 func _start_sword_light_draw(from_mouse: bool = false) -> void:
 	_sword_light_state = SwordLightState.DRAW
 	_sword_light_hold_elapsed = 0.0
+	_sword_light_from_mouse = from_mouse
 	velocity.x = 0.0
 	_jump_buffer_timer = 0.0
 	_attack_buffer_timer = 0.0
@@ -742,7 +763,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start_sword_light_sheathe()
 		return
 
-	if event.is_action_pressed("Attack") and not is_dead and not is_praying and _sword_light_state == SwordLightState.NONE:
+	if event.is_action_pressed("Attack") and not is_dead and not is_praying:
+		if _sword_light_state != SwordLightState.NONE:
+			_cancel_sword_light()
 		if not is_attacking and _dash_timer <= 0.0 and _knockback_timer <= 0.0:
 			_attack_buffer_timer = 0.0
 			ataque_player()
@@ -772,12 +795,44 @@ func is_parry_window() -> bool:
 	)
 
 
+func _update_riposte_aura(delta: float) -> void:
+	if _riposte_timer <= 0.0:
+		if is_instance_valid(animated_sprite_2d) and animated_sprite_2d.modulate != Color.WHITE:
+			animated_sprite_2d.modulate = Color.WHITE
+		return
+
+	_riposte_timer = maxf(0.0, _riposte_timer - delta)
+	if is_instance_valid(animated_sprite_2d):
+		if _riposte_timer > 0.0:
+			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.022)
+			animated_sprite_2d.modulate = Color(1.0 + 0.24 * pulse, 1.0 + 0.18 * pulse, 0.92 + 0.08 * pulse, 1.0)
+		else:
+			animated_sprite_2d.modulate = Color.WHITE
+
+	_riposte_particle_timer -= delta
+	if _riposte_particle_timer <= 0.0 and _riposte_timer > 0.0:
+		_riposte_particle_timer = 0.11
+		EffectsManager.spawn_burst_particles(
+			global_position + Vector2(_facing_direction * 18.0 + randf_range(-8.0, 8.0), randf_range(-16.0, 8.0)),
+			Color(1.0, 0.90, 0.55, 0.92),
+			2,
+			42.0,
+			-35.0,
+			2.0
+		)
+
+
 func _trigger_parry(attacker: Node = null) -> void:
 	_parry_grace_timer = 0.24
-	AudioManager.play_sfx("parry_clang", 0.0, 0.03)
-	EffectsManager.hitstop(0.08, 0.06)
-	EffectsManager.shake_camera(0.22, 0.16)
+	_riposte_timer = RIPOSTE_WINDOW_DURATION
+	_riposte_particle_timer = 0.0
+	GameState.register_combat_hit(1)
+	AudioManager.play_sfx("parry_clang", 0.5, 0.03)
+	EffectsManager.hitstop(0.085, 0.05)
+	EffectsManager.shake_camera(0.28, 0.20)
+	EffectsManager.flash_screen(Color(0.92, 0.96, 1.0, 0.14), 0.12)
 	EffectsManager.spawn_parry_flash_vfx(global_position + Vector2(_facing_direction * 24.0, -4.0))
+	_play_squash_stretch(Vector2(1.18, 0.88), 0.14)
 
 	if is_instance_valid(flashlight):
 		var bat_max: float = float(flashlight.get("_battery_max")) if flashlight.get("_battery_max") != null else 100.0
@@ -798,13 +853,18 @@ func _trigger_parry(attacker: Node = null) -> void:
 
 func ataque_player() -> void:
 	is_attacking = true
+	_attack_is_riposte = _riposte_timer > 0.0
+	if _attack_is_riposte:
+		_riposte_timer = 0.0
+		if is_instance_valid(animated_sprite_2d):
+			animated_sprite_2d.modulate = Color.WHITE
 	_slash_arc_spawned = false
 	_hit_this_swing.clear()
-	AudioManager.play_sfx("attack", -2.0)
+	AudioManager.play_sfx("attack", 0.5 if _attack_is_riposte else -2.0)
 	animated_sprite_2d.speed_scale = BASE_ATTACK_SPEED_SCALE * GameState.get_attack_speed_scale()
 	animated_sprite_2d.play("Attack")
 	animated_sprite_2d.offset.y = 0
-	_play_squash_stretch(Vector2(1.14, 0.90), 0.13)
+	_play_squash_stretch(Vector2(1.22, 0.86) if _attack_is_riposte else Vector2(1.14, 0.90), 0.13)
 
 
 func damage(damage_source_position: Vector2 = Vector2.ZERO, attacker: Node = null) -> void:
@@ -912,10 +972,14 @@ func respawn_at(new_global_position: Vector2, restore_health: bool = true) -> vo
 	is_praying = false
 	cutscene_locked = false
 	_parry_grace_timer = 0.0
+	_riposte_timer = 0.0
+	_riposte_particle_timer = 0.0
+	_attack_is_riposte = false
 	_hit_this_swing.clear()
 	if is_instance_valid(animated_sprite_2d):
 		animated_sprite_2d.speed_scale = 1.0
 		animated_sprite_2d.scale = _sprite_base_scale
+		animated_sprite_2d.modulate = Color.WHITE
 	if is_instance_valid(collision_ataque):
 		collision_ataque.set_deferred("disabled", true)
 
@@ -1006,6 +1070,7 @@ func SetShader_BlinkIntensity(newValue: float) -> void:
 func _on_animated_sprite_2d_animation_finished() -> void:
 	if animated_sprite_2d.animation == "Attack":
 		is_attacking = false
+		_attack_is_riposte = false
 		animated_sprite_2d.speed_scale = 1.0
 		collision_ataque.disabled = true
 		_hit_this_swing.clear()
@@ -1077,9 +1142,19 @@ func _process_attack_hit(body: Node2D) -> void:
 		if body.get("is_hurt") == true:
 			return
 		var dmg: int = GameState.get_player_damage()
+		var is_riposte_hit: bool = _attack_is_riposte
+		if is_riposte_hit:
+			dmg = maxi(dmg + 1, int(ceil(float(dmg) * RIPOSTE_DAMAGE_MULT)))
 		var target_staggered: bool = body.has_method("is_staggered") and bool(body.call("is_staggered"))
 		body.damage(dmg, global_position)
-		AudioManager.play_sfx("hit", 1.0 if target_staggered else 0.0, 0.06)
-		EffectsManager.hitstop(0.045, 0.08)
-		EffectsManager.shake(0.28 if target_staggered else 0.22, 0.16 if target_staggered else 0.14)
-		EffectsManager.spawn_burst_particles(hit_pos, Color(1.0, 0.85, 0.5), 10, 155.0)
+		if is_riposte_hit:
+			AudioManager.play_sfx("hit", 2.0, 0.04)
+			EffectsManager.hitstop(0.065, 0.06)
+			EffectsManager.shake(0.36, 0.22)
+			EffectsManager.spawn_shockwave_ring(hit_pos, Color(1.0, 0.90, 0.52, 0.92), 110.0, 0.22)
+			EffectsManager.spawn_burst_particles(hit_pos, Color(1.0, 0.92, 0.56, 1.0), 16, 200.0, 140.0, 3.0)
+		else:
+			AudioManager.play_sfx("hit", 1.0 if target_staggered else 0.0, 0.06)
+			EffectsManager.hitstop(0.045, 0.08)
+			EffectsManager.shake(0.28 if target_staggered else 0.22, 0.16 if target_staggered else 0.14)
+			EffectsManager.spawn_burst_particles(hit_pos, Color(1.0, 0.85, 0.5), 10, 155.0)

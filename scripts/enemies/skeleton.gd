@@ -31,10 +31,10 @@ enum State {
 
 @export_group("Light Armor")
 @export var has_light_armor: bool = true
-@export_range(0.1, 999.0, 0.1) var light_armor_max: float = 3.0
+@export_range(0.1, 999.0, 0.1) var light_armor_max: float = 2.4
 @export_range(0.0, 999.0, 0.1) var light_armor_drain_per_second: float = 1.2
-@export var light_armor_full_stun: bool = true
-@export_range(0.0, 1.0, 0.01) var light_armor_slow_factor: float = 0.28
+@export var light_armor_full_stun: bool = false
+@export_range(0.0, 1.0, 0.01) var light_armor_slow_factor: float = 0.25
 @export_range(0.0, 5.0, 0.05) var break_stagger_duration: float = 1.1
 @export var light_armor_debug_log: bool = false
 @export_range(0.05, 10.0, 0.05) var light_armor_debug_interval: float = 0.5
